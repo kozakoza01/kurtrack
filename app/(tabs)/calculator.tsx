@@ -55,31 +55,6 @@ export default function CalculatorScreen() {
   }, []);
 
   useEffect(() => {
-    calculateConversion();
-  }, [amount, fromCurrency, toCurrency]);
-
-  const loadRecentCalculations = async () => {
-    try {
-      const stored = await AsyncStorage.getItem('recentCalculations');
-      if (stored) {
-        setRecentCalculations(JSON.parse(stored));
-      }
-    } catch (error) {
-      console.error('Error loading calculations:', error);
-    }
-  };
-
-  const saveCalculation = async (calc: Calculation) => {
-    const updated = [calc, ...recentCalculations.slice(0, 2)];
-    setRecentCalculations(updated);
-    try {
-      await AsyncStorage.setItem('recentCalculations', JSON.stringify(updated));
-    } catch (error) {
-      console.error('Error saving calculation:', error);
-    }
-  };
-
-  const calculateConversion = () => {
     if (!amount || fromCurrency === toCurrency) {
       setResult('0.00');
       return;
@@ -107,9 +82,26 @@ export default function CalculatorScreen() {
         toAmount: converted,
         timestamp: new Date(),
       };
-      saveCalculation(calc);
+      const updated = [calc, ...recentCalculations.slice(0, 2)];
+      setRecentCalculations(updated);
+      AsyncStorage.setItem('recentCalculations', JSON.stringify(updated)).catch(err =>
+        console.error('Error saving calculation:', err)
+      );
+    }
+  }, [amount, fromCurrency, toCurrency, recentCalculations]);
+
+  const loadRecentCalculations = async () => {
+    try {
+      const stored = await AsyncStorage.getItem('recentCalculations');
+      if (stored) {
+        setRecentCalculations(JSON.parse(stored));
+      }
+    } catch (error) {
+      console.error('Error loading calculations:', error);
     }
   };
+
+
 
   const handleQuickAmount = (value: number) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -250,7 +242,10 @@ export default function CalculatorScreen() {
               </Picker>
             </View>
           </View>
-          <TouchableOpacity style={styles.copyButton} onPress={handleCopy}>
+          <TouchableOpacity
+            style={[styles.copyButton, { borderTopColor: colors.border }]}
+            onPress={handleCopy}
+          >
             <Ionicons
               name={copied ? 'checkmark-circle' : 'copy-outline'}
               size={24}
@@ -413,7 +408,6 @@ const styles = StyleSheet.create({
     marginTop: 12,
     paddingTop: 12,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(0,0,0,0.1)',
   },
   copiedText: {
     fontSize: 14,

@@ -165,7 +165,7 @@ export default function Onboarding({ onFinish }: OnboardingProps) {
         onPress={handleNext}
       >
         <Text style={styles.buttonText}>
-          {currentIndex === pages.length - 1 ? t('start') : t('skip')}
+          {currentIndex === pages.length - 1 ? t('start') : t('next') || 'Next'}
         </Text>
       </Pressable>
     </View>

@@ -40,7 +40,7 @@ export default function SettingsScreen() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     Alert.alert(
       t('clearCache'),
-      'Are you sure you want to clear all cached data?',
+      t('confirmClearCache'),
       [
         { text: t('cancel'), style: 'cancel' },
         {
@@ -51,8 +51,9 @@ export default function SettingsScreen() {
             await AsyncStorage.multiRemove([
               'recentCalculations',
               'cachedRates',
+              'cachedRatesTime',
             ]);
-            Alert.alert(t('success'), 'Cache cleared successfully');
+            Alert.alert(t('success'), t('cacheCleared'));
           },
         },
       ]
@@ -62,7 +63,7 @@ export default function SettingsScreen() {
   const handleResetOnboarding = async () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     await AsyncStorage.setItem('hasSeenOnboarding', 'false');
-    Alert.alert(t('success'), 'Onboarding will show on next app launch');
+    Alert.alert(t('success'), t('onboardingReset'));
   };
 
   const SettingSection = ({ title }: { title: string }) => (
@@ -85,7 +86,13 @@ export default function SettingsScreen() {
     showArrow?: boolean;
   }) => (
     <TouchableOpacity
-      style={[styles.settingRow, { backgroundColor: colors.card }]}
+      style={[
+        styles.settingRow,
+        {
+          backgroundColor: colors.card,
+          borderBottomColor: colors.border,
+        },
+      ]}
       onPress={onPress}
       disabled={!onPress}
     >
@@ -119,7 +126,15 @@ export default function SettingsScreen() {
     value: boolean;
     onValueChange: (value: boolean) => void;
   }) => (
-    <View style={[styles.settingRow, { backgroundColor: colors.card }]}>
+    <View
+      style={[
+        styles.settingRow,
+        {
+          backgroundColor: colors.card,
+          borderBottomColor: colors.border,
+        },
+      ]}
+    >
       <View style={styles.settingLeft}>
         <Ionicons name={icon} size={22} color={colors.primary} />
         <Text style={[styles.settingLabel, { color: colors.text }]}>
@@ -175,7 +190,7 @@ export default function SettingsScreen() {
           onPress={() => {
             Alert.alert(
               t('defaultCurrency'),
-              'Select default currency',
+              t('selectDefaultCurrency'),
               [
                 { text: 'EUR', onPress: () => setDefaultCurrency('EUR') },
                 { text: 'USD', onPress: () => setDefaultCurrency('USD') },
@@ -192,7 +207,7 @@ export default function SettingsScreen() {
           onPress={() => {
             Alert.alert(
               t('language'),
-              'Select language',
+              t('selectLanguage'),
               [
                 {
                   text: 'Türkçe',
@@ -223,7 +238,7 @@ export default function SettingsScreen() {
           onPress={() => {
             Alert.alert(
               t('updateFrequency'),
-              'Select update frequency',
+              t('selectUpdateFrequency'),
               [
                 { text: '5 min', onPress: () => setUpdateFrequency('5') },
                 { text: '15 min', onPress: () => setUpdateFrequency('15') },
@@ -259,7 +274,7 @@ export default function SettingsScreen() {
           icon="star"
           label={t('rateUs')}
           onPress={() => {
-            Alert.alert(t('rateUs'), 'Thank you for your support!');
+            Alert.alert(t('rateUs'), t('thankYouSupport'));
           }}
         />
         <SettingRow
@@ -271,10 +286,10 @@ export default function SettingsScreen() {
         />
 
         {/* Debug */}
-        <SettingSection title="DEBUG" />
+        <SettingSection title={t('debug').toUpperCase()} />
         <SettingRow
           icon="refresh"
-          label="Reset Onboarding"
+          label={t('resetOnboarding')}
           onPress={handleResetOnboarding}
         />
 
@@ -329,7 +344,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingVertical: 16,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: 'rgba(0,0,0,0.05)',
   },
   settingLeft: {
     flexDirection: 'row',

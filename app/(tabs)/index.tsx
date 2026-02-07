@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -13,27 +13,71 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useTranslation } from 'react-i18next';
 import * as Haptics from 'expo-haptics';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import CurrencyCard from '@/components/CurrencyCard';
 import ChartModal from '@/components/ChartModal';
 import { ExchangeRate, Currency } from '@/types';
 import { mockExchangeRates } from '@/utils/mockData';
 import { formatTime } from '@/utils/formatters';
+import { useNetworkStatus } from '@/hooks/useNetworkStatus';
 
 export default function HomeScreen() {
   const { colors } = useTheme();
   const { t } = useTranslation();
+  const { isOffline } = useNetworkStatus();
   const [rates, setRates] = useState<ExchangeRate[]>(mockExchangeRates);
   const [lastUpdated, setLastUpdated] = useState(new Date());
   const [refreshing, setRefreshing] = useState(false);
   const [selectedCurrency, setSelectedCurrency] = useState<Currency | null>(null);
   const [chartModalVisible, setChartModalVisible] = useState(false);
 
+  useEffect(() => {
+    loadCachedRates();
+  }, []);
+
+  useEffect(() => {
+    if (!isOffline && rates.length === 0) {
+      // Only auto-refresh on initial load when coming online
+      refreshRates();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOffline]);
+
+  const loadCachedRates = async () => {
+    try {
+      const cached = await AsyncStorage.getItem('cachedRates');
+      const cachedTime = await AsyncStorage.getItem('cachedRatesTime');
+      if (cached) {
+        setRates(JSON.parse(cached));
+        if (cachedTime) {
+          setLastUpdated(new Date(cachedTime));
+        }
+      }
+    } catch (error) {
+      console.error('Error loading cached rates:', error);
+    }
+  };
+
+  const cacheRates = async (newRates: ExchangeRate[], timestamp: Date) => {
+    try {
+      await AsyncStorage.setItem('cachedRates', JSON.stringify(newRates));
+      await AsyncStorage.setItem('cachedRatesTime', timestamp.toISOString());
+    } catch (error) {
+      console.error('Error caching rates:', error);
+    }
+  };
+
   const refreshRates = async () => {
+    if (isOffline) {
+      Alert.alert(t('offlineMode'), t('offlineMessage'));
+      return;
+    }
+
     setRefreshing(true);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
 
     // Simulate API call
-    setTimeout(() => {
+    setTimeout(async () => {
       const updatedRates = mockExchangeRates.map(rate => ({
         ...rate,
         buy: rate.buy + (Math.random() - 0.5) * 0.1,
@@ -43,7 +87,9 @@ export default function HomeScreen() {
       }));
 
       setRates(updatedRates);
-      setLastUpdated(new Date());
+      const timestamp = new Date();
+      setLastUpdated(timestamp);
+      await cacheRates(updatedRates, timestamp);
       setRefreshing(false);
     }, 1000);
   };
@@ -56,7 +102,7 @@ export default function HomeScreen() {
   const handleInfoPress = () => {
     Alert.alert(
       t('sourceInfo'),
-      t('sourceInfo'),
+      t('sourceInfoDetailed'),
       [{ text: t('ok'), style: 'default' }]
     );
   };
@@ -80,6 +126,16 @@ export default function HomeScreen() {
           <Ionicons name="refresh" size={24} color="#FFFFFF" />
         </TouchableOpacity>
       </View>
+
+      {/* Offline Warning Banner */}
+      {isOffline && (
+        <View style={[styles.offlineBanner, { backgroundColor: colors.error }]}>
+          <Ionicons name="cloud-offline" size={20} color="#FFFFFF" />
+          <Text style={styles.offlineBannerText}>
+            {t('offlineMessage')}
+          </Text>
+        </View>
+      )}
 
       <ScrollView
         style={styles.scrollView}
@@ -152,5 +208,22 @@ const styles = StyleSheet.create({
   content: {
     padding: 20,
     paddingBottom: 40,
+  },
+  offlineBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    marginHorizontal: 20,
+    marginBottom: 12,
+    borderRadius: 12,
+    gap: 8,
+  },
+  offlineBannerText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '600',
+    flex: 1,
   },
 });

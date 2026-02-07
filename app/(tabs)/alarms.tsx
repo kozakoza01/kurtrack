@@ -17,6 +17,7 @@ import * as Haptics from 'expo-haptics';
 import * as Notifications from 'expo-notifications';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Currency, CurrencyAlarm } from '@/types';
+import i18n from '@/contexts/i18n';
 
 // Configure notifications
 Notifications.setNotificationHandler({
@@ -38,8 +39,12 @@ export default function AlarmsScreen() {
   const [alarms, setAlarms] = useState<CurrencyAlarm[]>([]);
 
   useEffect(() => {
-    loadAlarms();
-    requestNotificationPermissions();
+    const initAlarms = async () => {
+      await loadAlarms();
+      await requestNotificationPermissions();
+    };
+    initAlarms();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const requestNotificationPermissions = async () => {
@@ -47,7 +52,7 @@ export default function AlarmsScreen() {
     if (status !== 'granted') {
       Alert.alert(
         t('error'),
-        'Notification permissions are required for alarms to work.'
+        t('notificationPermissionRequired')
       );
     }
   };
@@ -74,7 +79,7 @@ export default function AlarmsScreen() {
 
   const handleSetAlarm = async () => {
     if (!targetRate || parseFloat(targetRate) <= 0) {
-      Alert.alert(t('error'), 'Please enter a valid target rate');
+      Alert.alert(t('error'), t('enterValidRate'));
       return;
     }
 
@@ -93,16 +98,17 @@ export default function AlarmsScreen() {
     await saveAlarms(updatedAlarms);
 
     // Schedule notification (for demo purposes)
+    const directionText = direction === 'falls' ? t('rateFell') : t('rateRose');
     await Notifications.scheduleNotificationAsync({
       content: {
         title: t('alarmNotifTitle'),
-        body: `${currency} ${targetRate} TL ${direction === 'falls' ? t('whenFalls') : t('whenRises')}!`,
+        body: `${currency} ${targetRate} TL${i18n.language === 'tr' ? "'ye" : ' to TL'} ${directionText}! ${t('buyNow')}`,
         data: { alarmId: newAlarm.id },
       },
       trigger: null, // Immediate notification for demo
     });
 
-    Alert.alert(t('success'), t('setAlarm') + ' created successfully!');
+    Alert.alert(t('success'), t('alarmCreatedSuccess'));
     setTargetRate('35.00');
   };
 
@@ -110,7 +116,7 @@ export default function AlarmsScreen() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     Alert.alert(
       t('delete'),
-      'Are you sure you want to delete this alarm?',
+      t('confirmDeleteAlarm'),
       [
         { text: t('cancel'), style: 'cancel' },
         {
@@ -266,10 +272,10 @@ export default function AlarmsScreen() {
                   {t('alarmNotifTitle')}
                 </Text>
                 <Text style={[styles.notifBody, { color: colors.textSecondary }]}>
-                  {`${currency} ${targetRate} TL${direction === 'falls' ? "ye düştü" : "ye yükseldi"}! Şimdi alım zamanı.`}
+                  {`${currency} ${targetRate} TL${i18n.language === 'tr' ? "'ye" : ' to TL'} ${direction === 'falls' ? t('rateFell') : t('rateRose')}! ${t('buyNow')}`}
                 </Text>
                 <Text style={[styles.notifTime, { color: colors.textSecondary }]}>
-                  now
+                  {t('now')}
                 </Text>
               </View>
             </View>

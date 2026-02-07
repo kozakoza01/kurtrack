@@ -7,6 +7,7 @@ const resources = {
     translation: {
       // Onboarding
       skip: 'Skip',
+      next: 'Next',
       start: 'Start',
       onboarding1Title: 'Live Exchange Rates',
       onboarding1Desc: 'Track EUR, USD, and GBP rates in real-time',
@@ -100,12 +101,48 @@ const resources = {
       error: 'Error',
       success: 'Success',
       loading: 'Loading...',
+
+      // Alarms - Additional
+      notificationPermissionRequired: 'Notification permissions are required for alarms to work.',
+      enterValidRate: 'Please enter a valid target rate',
+      alarmCreatedSuccess: 'Alarm created successfully!',
+      confirmDeleteAlarm: 'Are you sure you want to delete this alarm?',
+      now: 'now',
+      rateRose: 'rose',
+      rateFell: 'dropped',
+      buyNow: 'Buy now.',
+
+      // Settings - Additional
+      confirmClearCache: 'Are you sure you want to clear all cached data?',
+      cacheCleared: 'Cache cleared successfully',
+      onboardingReset: 'Onboarding will show on next app launch',
+      selectDefaultCurrency: 'Select default currency',
+      selectLanguage: 'Select language',
+      selectUpdateFrequency: 'Select update frequency',
+      thankYouSupport: 'Thank you for your support!',
+      resetOnboarding: 'Reset Onboarding',
+      debug: 'Debug',
+
+      // Offline Mode
+      offlineMode: 'Offline Mode',
+      offlineMessage: 'You are currently offline. Showing last known rates.',
+      noInternetConnection: 'No internet connection',
+      reconnecting: 'Reconnecting...',
+
+      // Location
+      locationPermissionDenied: 'Location permission denied',
+      locationPermissionMessage: 'Please enable location permissions to see nearby exchange bureaus on the map.',
+      enableLocation: 'Enable Location',
+
+      // Info Tooltip
+      sourceInfoDetailed: 'Exchange rates are sourced from the Central Bank of Cyprus and updated every 15 minutes during business hours.',
     },
   },
   tr: {
     translation: {
       // Onboarding
       skip: 'Atla',
+      next: 'İleri',
       start: 'Başla',
       onboarding1Title: 'Canlı Döviz Kurları',
       onboarding1Desc: 'EUR, USD ve GBP kurlarını gerçek zamanlı takip edin',
@@ -199,6 +236,41 @@ const resources = {
       error: 'Hata',
       success: 'Başarılı',
       loading: 'Yükleniyor...',
+
+      // Alarms - Additional
+      notificationPermissionRequired: 'Alarmların çalışması için bildirim izinleri gereklidir.',
+      enterValidRate: 'Lütfen geçerli bir hedef kur girin',
+      alarmCreatedSuccess: 'Alarm başarıyla oluşturuldu!',
+      confirmDeleteAlarm: 'Bu alarmı silmek istediğinizden emin misiniz?',
+      now: 'şimdi',
+      rateRose: 'yükseldi',
+      rateFell: 'düştü',
+      buyNow: 'Şimdi alım zamanı.',
+
+      // Settings - Additional
+      confirmClearCache: 'Tüm önbelleğe alınmış verileri silmek istediğinizden emin misiniz?',
+      cacheCleared: 'Önbellek başarıyla temizlendi',
+      onboardingReset: 'Onboarding bir sonraki uygulama başlatıldığında gösterilecek',
+      selectDefaultCurrency: 'Varsayılan para birimini seçin',
+      selectLanguage: 'Dil seçin',
+      selectUpdateFrequency: 'Güncelleme sıklığını seçin',
+      thankYouSupport: 'Desteğiniz için teşekkür ederiz!',
+      resetOnboarding: 'Onboarding\'i Sıfırla',
+      debug: 'Hata Ayıklama',
+
+      // Offline Mode
+      offlineMode: 'Çevrimdışı Mod',
+      offlineMessage: 'Şu anda çevrimdışısınız. Son bilinen kurlar gösteriliyor.',
+      noInternetConnection: 'İnternet bağlantısı yok',
+      reconnecting: 'Yeniden bağlanılıyor...',
+
+      // Location
+      locationPermissionDenied: 'Konum izni reddedildi',
+      locationPermissionMessage: 'Yakındaki döviz bürolarını haritada görmek için konum izinlerini etkinleştirin.',
+      enableLocation: 'Konumu Etkinleştir',
+
+      // Info Tooltip
+      sourceInfoDetailed: 'Döviz kurları Kıbrıs Merkez Bankası\'ndan alınır ve çalışma saatleri boyunca her 15 dakikada bir güncellenir.',
     },
   },
 };

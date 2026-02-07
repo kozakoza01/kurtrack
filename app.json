@@ -13,7 +13,9 @@
       "infoPlist": {
         "NSLocationWhenInUseUsageDescription": "Kurtrack needs your location to find nearby currency exchange bureaus.",
         "NSLocationAlwaysUsageDescription": "Kurtrack needs your location to find nearby currency exchange bureaus.",
-        "UIBackgroundModes": ["location"]
+        "UIBackgroundModes": [
+          "location"
+        ]
       }
     },
     "android": {

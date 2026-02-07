@@ -7,6 +7,7 @@ import {
   TouchableOpacity,
   Linking,
   Dimensions,
+  Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -27,6 +28,7 @@ export default function BureausScreen() {
   const { t } = useTranslation();
   const [bureaus, setBureaus] = useState<Bureau[]>(mockBureaus);
   const [selectedFilter, setSelectedFilter] = useState<Filter>('all');
+  const [locationPermissionDenied, setLocationPermissionDenied] = useState(false);
 
   useEffect(() => {
     requestLocationPermission();
@@ -35,8 +37,26 @@ export default function BureausScreen() {
   const requestLocationPermission = async () => {
     const { status } = await Location.requestForegroundPermissionsAsync();
     if (status === 'granted') {
+      setLocationPermissionDenied(false);
       await Location.getCurrentPositionAsync({});
+    } else {
+      setLocationPermissionDenied(true);
     }
+  };
+
+  const handleEnableLocation = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    Alert.alert(
+      t('locationPermissionDenied'),
+      t('locationPermissionMessage'),
+      [
+        { text: t('cancel'), style: 'cancel' },
+        {
+          text: t('enableLocation'),
+          onPress: () => requestLocationPermission(),
+        },
+      ]
+    );
   };
 
   const handleFilterPress = (filter: Filter) => {
@@ -75,41 +95,60 @@ export default function BureausScreen() {
 
       {/* Map */}
       <View style={styles.mapContainer}>
-        <MapView
-          style={styles.map}
-          initialRegion={{
-            latitude: 35.1856,
-            longitude: 33.3823,
-            latitudeDelta: 0.5,
-            longitudeDelta: 0.5,
-          }}
-          userInterfaceStyle={isDark ? 'dark' : 'light'}
-          showsUserLocation={true}
-          showsMyLocationButton={true}
-        >
-          {bureaus.map((bureau) => (
-            <Marker
-              key={bureau.id}
-              coordinate={{
-                latitude: bureau.latitude,
-                longitude: bureau.longitude,
-              }}
-              title={bureau.name}
-              description={bureau.address}
+        {locationPermissionDenied ? (
+          <View style={[styles.locationDenied, { backgroundColor: colors.card }]}>
+            <Ionicons name="location-outline" size={64} color={colors.textSecondary} />
+            <Text style={[styles.locationDeniedTitle, { color: colors.text }]}>
+              {t('locationPermissionDenied')}
+            </Text>
+            <Text style={[styles.locationDeniedMessage, { color: colors.textSecondary }]}>
+              {t('locationPermissionMessage')}
+            </Text>
+            <TouchableOpacity
+              style={[styles.enableLocationButton, { backgroundColor: colors.primary }]}
+              onPress={handleEnableLocation}
             >
-              <View
-                style={[
-                  styles.customMarker,
-                  {
-                    backgroundColor: bureau.isBestRate ? colors.accent : colors.primary,
-                  },
-                ]}
+              <Ionicons name="location" size={20} color="#FFFFFF" />
+              <Text style={styles.enableLocationText}>{t('enableLocation')}</Text>
+            </TouchableOpacity>
+          </View>
+        ) : (
+          <MapView
+            style={styles.map}
+            initialRegion={{
+              latitude: 35.1856,
+              longitude: 33.3823,
+              latitudeDelta: 0.5,
+              longitudeDelta: 0.5,
+            }}
+            userInterfaceStyle={isDark ? 'dark' : 'light'}
+            showsUserLocation={true}
+            showsMyLocationButton={true}
+          >
+            {bureaus.map((bureau) => (
+              <Marker
+                key={bureau.id}
+                coordinate={{
+                  latitude: bureau.latitude,
+                  longitude: bureau.longitude,
+                }}
+                title={bureau.name}
+                description={bureau.address}
               >
-                <Ionicons name="location" size={20} color="#FFFFFF" />
-              </View>
-            </Marker>
-          ))}
-        </MapView>
+                <View
+                  style={[
+                    styles.customMarker,
+                    {
+                      backgroundColor: bureau.isBestRate ? colors.accent : colors.primary,
+                    },
+                  ]}
+                >
+                  <Ionicons name="location" size={20} color="#FFFFFF" />
+                </View>
+              </Marker>
+            ))}
+          </MapView>
+        )}
       </View>
 
       {/* Filters */}
@@ -391,6 +430,39 @@ const styles = StyleSheet.create({
   actionButtonText: {
     color: '#FFFFFF',
     fontSize: 14,
+    fontWeight: '600',
+  },
+  locationDenied: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+    borderRadius: 16,
+  },
+  locationDeniedTitle: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    marginTop: 16,
+    marginBottom: 8,
+    textAlign: 'center',
+  },
+  locationDeniedMessage: {
+    fontSize: 14,
+    textAlign: 'center',
+    marginBottom: 20,
+    lineHeight: 20,
+  },
+  enableLocationButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    borderRadius: 12,
+  },
+  enableLocationText: {
+    color: '#FFFFFF',
+    fontSize: 16,
     fontWeight: '600',
   },
 });
