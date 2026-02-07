@@ -27,6 +27,7 @@ import Animated, {
   Extrapolate,
 } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
+import { webSafeAnimatedStyle } from '@/utils/webSafeAnimatedStyle';
 
 type Filter = 'all' | 'openNow' | 'bestRates' | 'closest';
 
@@ -496,7 +497,7 @@ export default function BureausScreen() {
             <SkeletonLoader />
           </View>
         ) : selectedBureau ? (
-          <Animated.View style={[styles.detailContainer, animatedDetailStyle]}>
+          <Animated.View style={webSafeAnimatedStyle(styles.detailContainer, animatedDetailStyle)}>
             <TouchableOpacity
               style={styles.closeButton}
               onPress={handleCloseDetail}

@@ -64,14 +64,16 @@ export default function CurrencyCard({ rate, onPress, onInfoPress }: CurrencyCar
 
   return (
     <Pressable
-      style={({ pressed }) => [
-        styles.card,
-        {
-          backgroundColor: colors.card,
-          shadowColor: colors.shadowColor,
-        },
-        pressed && styles.cardPressed,
-      ]}
+      style={({ pressed }) =>
+        StyleSheet.flatten([
+          styles.card,
+          {
+            backgroundColor: colors.card,
+            shadowColor: colors.shadowColor,
+          },
+          pressed ? styles.cardPressed : undefined,
+        ])
+      }
       onPress={handlePress}
     >
       <View style={styles.header}>

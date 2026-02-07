@@ -18,6 +18,7 @@ import Animated, {
 import { BlurView } from 'expo-blur';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useTranslation } from 'react-i18next';
+import { webSafeAnimatedStyle } from '@/utils/webSafeAnimatedStyle';
 import { LineChart } from 'react-native-chart-kit';
 import { Currency } from '@/types';
 import { generateChartData } from '@/utils/mockData';
@@ -109,11 +110,11 @@ export default function ChartModal({ visible, currency, onClose }: ChartModalPro
       onRequestClose={onClose}
     >
       <View style={styles.modalOverlay}>
-        <Animated.View style={[styles.backdrop, animatedBackdropStyle]}>
+        <Animated.View style={webSafeAnimatedStyle(styles.backdrop, animatedBackdropStyle)}>
           <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
           <BlurView intensity={20} style={StyleSheet.absoluteFill} tint="dark" />
         </Animated.View>
-        <Animated.View style={[styles.modalContent, { backgroundColor: colors.background }, animatedContentStyle]}>
+        <Animated.View style={webSafeAnimatedStyle(styles.modalContent, { backgroundColor: colors.background }, animatedContentStyle)}>
           <View style={styles.dragHandle}>
             <View style={[styles.dragHandleBar, { backgroundColor: colors.border }]} />
           </View>

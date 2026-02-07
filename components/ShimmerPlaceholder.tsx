@@ -9,6 +9,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '@/contexts/ThemeContext';
+import { webSafeAnimatedStyle } from '@/utils/webSafeAnimatedStyle';
 
 interface ShimmerPlaceholderProps {
   width?: number | string;
@@ -54,7 +55,7 @@ export function ShimmerPlaceholder({
 
   return (
     <View
-      style={[
+      style={StyleSheet.flatten([
         styles.container,
         {
           width: width as any,
@@ -63,9 +64,9 @@ export function ShimmerPlaceholder({
           backgroundColor: baseColor,
         },
         style,
-      ]}
+      ])}
     >
-      <Animated.View style={[styles.shimmer, animatedStyle]}>
+      <Animated.View style={webSafeAnimatedStyle(styles.shimmer, animatedStyle)}>
         <LinearGradient
           colors={[baseColor, highlightColor, baseColor]}
           start={{ x: 0, y: 0 }}

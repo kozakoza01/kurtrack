@@ -157,11 +157,13 @@ export default function Onboarding({ onFinish }: OnboardingProps) {
       {renderDots()}
 
       <Pressable
-        style={({ pressed }) => [
-          styles.button,
-          { backgroundColor: colors.accent },
-          pressed && styles.buttonPressed,
-        ]}
+        style={({ pressed }) =>
+          StyleSheet.flatten([
+            styles.button,
+            { backgroundColor: colors.accent },
+            pressed ? styles.buttonPressed : undefined,
+          ])
+        }
         onPress={handleNext}
       >
         <Text style={styles.buttonText}>

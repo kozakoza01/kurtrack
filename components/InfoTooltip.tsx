@@ -17,6 +17,7 @@ import Animated, {
 import { BlurView } from 'expo-blur';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useTranslation } from 'react-i18next';
+import { webSafeAnimatedStyle } from '@/utils/webSafeAnimatedStyle';
 
 const { width } = Dimensions.get('window');
 
@@ -66,12 +67,12 @@ export default function InfoTooltip({ visible, onClose }: InfoTooltipProps) {
       onRequestClose={onClose}
     >
       <View style={styles.modalOverlay}>
-        <Animated.View style={[styles.backdrop, animatedBackdropStyle]}>
+        <Animated.View style={webSafeAnimatedStyle(styles.backdrop, animatedBackdropStyle)}>
           <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
           <BlurView intensity={10} style={StyleSheet.absoluteFill} tint="dark" />
         </Animated.View>
 
-        <Animated.View style={[styles.tooltipContainer, animatedContentStyle]}>
+        <Animated.View style={webSafeAnimatedStyle(styles.tooltipContainer, animatedContentStyle)}>
           <View style={[styles.tooltip, { backgroundColor: colors.card }]}>
             <View style={[styles.iconContainer, { backgroundColor: colors.primary + '20' }]}>
               <Ionicons name="information-circle" size={32} color={colors.primary} />
