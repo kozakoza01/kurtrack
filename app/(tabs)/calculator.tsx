@@ -427,12 +427,12 @@ export default function CalculatorScreen() {
         </View>
 
         {/* Recent Calculations */}
-        {recentCalculations.length > 0 && (
-          <View style={styles.recentSection}>
-            <Text style={[styles.sectionTitle, { color: colors.text }]}>
-              {t('recentCalculations')}
-            </Text>
-            {recentCalculations.map((calc) => {
+        <View style={styles.recentSection}>
+          <Text style={[styles.sectionTitle, { color: colors.text }]}>
+            {t('recentCalculations')}
+          </Text>
+          {recentCalculations.length > 0 ? (
+            recentCalculations.map((calc) => {
               const timeAgo = getTimeAgo(calc.timestamp);
               return (
                 <Pressable
@@ -470,9 +470,19 @@ export default function CalculatorScreen() {
                   <Ionicons name="reload-circle" size={24} color={colors.accent} />
                 </Pressable>
               );
-            })}
-          </View>
-        )}
+            })
+          ) : (
+            <View style={[styles.emptyState, { backgroundColor: colors.card }]}>
+              <Ionicons name="calculator-outline" size={64} color={colors.textSecondary} />
+              <Text style={[styles.emptyTitle, { color: colors.text }]}>
+                {t('noCalculations')}
+              </Text>
+              <Text style={[styles.emptyDesc, { color: colors.textSecondary }]}>
+                {t('noCalculationsDesc')}
+              </Text>
+            </View>
+          )}
+        </View>
       </ScrollView>
     </SafeAreaView>
   );
@@ -719,5 +729,28 @@ const styles = StyleSheet.create({
   recentTime: {
     fontSize: 13,
     marginTop: 2,
+  },
+  emptyState: {
+    borderRadius: 16,
+    padding: 48,
+    alignItems: 'center',
+    marginTop: 12,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  emptyTitle: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    marginTop: 16,
+    marginBottom: 8,
+    textAlign: 'center',
+  },
+  emptyDesc: {
+    fontSize: 14,
+    textAlign: 'center',
+    lineHeight: 20,
   },
 });

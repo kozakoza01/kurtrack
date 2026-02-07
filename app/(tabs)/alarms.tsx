@@ -100,6 +100,7 @@ export default function AlarmsScreen() {
     };
     init();
   }, [loadAlarms]);
+     
 
   const requestNotificationPermissions = async () => {
     const { status } = await Notifications.requestPermissionsAsync();
@@ -176,7 +177,12 @@ export default function AlarmsScreen() {
       setTargetRate('35.00');
     } catch (error) {
       console.error('Error creating alarm:', error);
-      Alert.alert(t('error'), 'Failed to create alarm');
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      Alert.alert(
+        t('error'),
+        'Unable to create alarm. Please check your connection and try again.',
+        [{ text: t('ok'), style: 'default' }]
+      );
     }
   };
 

@@ -22,10 +22,10 @@ import Constants from 'expo-constants';
 import { useCloudSync } from '@/hooks/useCloudSync';
 
 export default function SettingsScreen() {
-  const { colors, toggleTheme, isDark, colorScheme } = useTheme();
+  const { colors, toggleTheme, isDark } = useTheme();
   const { t, i18n } = useTranslation();
   const { isAuthenticated } = useAuth();
-  const { preferences, savePreferences, isLoading } = useCloudSync();
+  const { preferences, savePreferences } = useCloudSync();
 
   const [pushNotifications, setPushNotifications] = useState(true);
   const [soundAlerts, setSoundAlerts] = useState(true);

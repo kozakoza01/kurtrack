@@ -37,7 +37,8 @@ const resources = {
       calculatorTitle: 'Calculator & History',
       convert: 'Convert',
       recentCalculations: 'Recent Calculations',
-      noCalculations: 'No recent calculations',
+      noCalculations: 'No calculations yet',
+      noCalculationsDesc: 'Start converting currencies to see your history here',
       copied: 'Copied ✓',
 
       // Bureaus
@@ -177,8 +178,8 @@ const resources = {
       // Calculator
       calculatorTitle: 'Hesaplayıcı & Grafik',
       convert: 'Ters Çevir',
-      recentCalculations: '7 Günlük Geçmiş',
-      noCalculations: 'Son hesaplama yok',
+      noCalculations: 'Henüz hesaplama yok',
+      noCalculationsDesc: 'Geçmişinizi görmek için döviz dönüşümü yapmaya başlayın',
       copied: 'Kopyalandı ✓',
 
       // Bureaus

@@ -48,7 +48,7 @@ export default function ForgotPasswordScreen() {
           </View>
           <Text style={[styles.successTitle, { color: colors.text }]}>Check Your Email</Text>
           <Text style={[styles.successMessage, { color: colors.textSecondary }]}>
-            We've sent password reset instructions to your email address.
+            We&apos;ve sent password reset instructions to your email address.
           </Text>
           <Link href="/(auth)/login" asChild>
             <TouchableOpacity style={[styles.successButton, { backgroundColor: colors.primary }]}>
@@ -84,7 +84,7 @@ export default function ForgotPasswordScreen() {
             </View>
             <Text style={[styles.title, { color: colors.text }]}>Reset Password</Text>
             <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-              Enter your email and we'll send you instructions to reset your password
+              Enter your email and we&apos;ll send you instructions to reset your password
             </Text>
           </View>
 

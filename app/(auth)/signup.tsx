@@ -90,7 +90,7 @@ export default function SignUpScreen() {
           </View>
           <Text style={[styles.successTitle, { color: colors.text }]}>Check Your Email</Text>
           <Text style={[styles.successMessage, { color: colors.textSecondary }]}>
-            We've sent a verification link to your email address. Please verify your account to continue.
+            We&apos;ve sent a verification link to your email address. Please verify your account to continue.
           </Text>
           <Link href="/(auth)/login" asChild>
             <TouchableOpacity style={[styles.successButton, { backgroundColor: colors.primary }]}>

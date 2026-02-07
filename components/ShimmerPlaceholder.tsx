@@ -23,7 +23,7 @@ export function ShimmerPlaceholder({
   borderRadius = 8,
   style,
 }: ShimmerPlaceholderProps) {
-  const { colors, isDark } = useTheme();
+  const { isDark } = useTheme();
   const translateX = useSharedValue(-1);
 
   useEffect(() => {

@@ -12,15 +12,15 @@ export const Colors = {
     shadowColor: '#000000',
   },
   dark: {
-    primary: '#3B82F6',      // Lighter blue for dark mode
+    primary: '#1E3A8A',      // Navy (consistent with light mode)
     accent: '#F97316',       // Orange (same)
     success: '#10B981',      // Success Green (same)
     error: '#EF4444',        // Warning Red (same)
-    background: '#1F2937',   // Dark background
-    card: '#374151',
-    text: '#F9FAFB',
-    textSecondary: '#9CA3AF',
-    border: '#4B5563',
+    background: '#0F172A',   // Dark navy background
+    card: '#1E293B',         // Dark card background
+    text: '#F1F5F9',         // Light text
+    textSecondary: '#94A3B8', // Secondary text
+    border: '#334155',       // Border color
     shadowColor: '#000000',
   },
 };

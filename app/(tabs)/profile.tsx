@@ -45,6 +45,7 @@ export default function ProfileScreen() {
     } else {
       setIsLoading(false);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user, isAuthenticated]);
 
   const loadProfile = async () => {
@@ -101,7 +102,12 @@ export default function ProfileScreen() {
       Alert.alert(t('success'), 'Profile updated successfully');
     } catch (error) {
       console.error('Error saving profile:', error);
-      Alert.alert(t('error'), 'Failed to update profile');
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      Alert.alert(
+        t('error'),
+        'Unable to save your profile changes. Please try again.',
+        [{ text: t('ok'), style: 'default' }]
+      );
     } finally {
       setIsSaving(false);
     }

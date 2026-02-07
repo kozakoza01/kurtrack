@@ -110,7 +110,12 @@ export default function HomeScreen() {
 
   const refreshRates = async () => {
     if (isOffline) {
-      Alert.alert(t('offlineMode'), t('offlineMessage'));
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+      Alert.alert(
+        t('noInternetConnection'),
+        t('offlineMessage'),
+        [{ text: t('ok'), style: 'default' }]
+      );
       return;
     }
 
