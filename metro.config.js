@@ -3,6 +3,14 @@ const path = require('path');
 
 const config = getDefaultConfig(__dirname);
 
+// Web shims for native-only packages that use codegenNativeComponent
+// These packages rely on React Native's Fabric architecture which is unavailable in react-native-web
+const webShims = {
+  'react-native-maps': path.resolve(__dirname, 'shims/react-native-maps.tsx'),
+  'react-native-webview': path.resolve(__dirname, 'shims/react-native-webview.tsx'),
+  '@react-native-picker/picker': path.resolve(__dirname, 'shims/react-native-picker.tsx'),
+};
+
 // Disable minification for web builds
 config.transformer = {
   ...config.transformer,
@@ -22,6 +30,17 @@ config.resolver = {
   // Fix for react-native-svg module resolution
   sourceExts: [...(config.resolver.sourceExts || []), 'svg'],
   resolverMainFields: ['react-native', 'browser', 'main'],
+  // Redirect native-only packages to web-compatible shims when building for web
+  resolveRequest: (context, moduleName, platform) => {
+    if (platform === 'web' && webShims[moduleName]) {
+      return {
+        type: 'sourceFile',
+        filePath: webShims[moduleName],
+      };
+    }
+    // Fall back to default resolution
+    return context.resolveRequest(context, moduleName, platform);
+  },
 };
 
 // Configure Metro for proxy deployment
