@@ -36,6 +36,8 @@ export const mockBureaus: Bureau[] = [
     isOpen: true,
     closingTime: '19:00',
     isBestRate: true,
+    isTrusted: true,
+    phone: '+90 392 228 1234',
   },
   {
     id: '2',
@@ -48,6 +50,8 @@ export const mockBureaus: Bureau[] = [
     isOpen: true,
     closingTime: '20:00',
     isBestRate: true,
+    isTrusted: true,
+    phone: '+90 392 815 4567',
   },
   {
     id: '3',
@@ -59,6 +63,8 @@ export const mockBureaus: Bureau[] = [
     address: 'Liman Yolu No. 45, Mağusa',
     isOpen: false,
     openingTime: '09:00',
+    isTrusted: false,
+    phone: '+90 392 366 7890',
   },
   {
     id: '4',
@@ -70,6 +76,8 @@ export const mockBureaus: Bureau[] = [
     address: 'Sahil Cad., Lapta',
     isOpen: true,
     closingTime: '18:00',
+    isTrusted: true,
+    phone: '+90 392 821 3456',
   },
   {
     id: '5',
@@ -81,6 +89,8 @@ export const mockBureaus: Bureau[] = [
     address: 'Merkez Mah., İskele',
     isOpen: false,
     openingTime: '09:30',
+    isTrusted: false,
+    phone: '+90 392 371 2345',
   },
 ];
 

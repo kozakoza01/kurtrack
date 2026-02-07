@@ -54,6 +54,9 @@ const resources = {
       getDirections: 'Get Directions',
       call: 'Call',
       bestRate: 'Best Rate',
+      trusted: 'Trusted',
+      searchBureaus: 'Search bureaus...',
+      away: 'away',
 
       // Alarms
       alarmsTitle: 'Currency Alarms',
@@ -189,6 +192,9 @@ const resources = {
       getDirections: 'Yol Tarifi Al',
       call: 'Ara',
       bestRate: 'En İyi Kur',
+      trusted: 'Güvenilir',
+      searchBureaus: 'Büro ara...',
+      away: 'uzakta',
 
       // Alarms
       alarmsTitle: 'Kur Alarmı',

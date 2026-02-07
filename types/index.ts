@@ -20,6 +20,9 @@ export interface Bureau {
   openingTime?: string;
   closingTime?: string;
   isBestRate?: boolean;
+  isTrusted?: boolean;
+  phone?: string;
+  distance?: number;
 }
 
 export interface CurrencyAlarm {
