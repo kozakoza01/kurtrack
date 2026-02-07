@@ -1,21 +1,19 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   ScrollView,
-  TextInput,
   TouchableOpacity,
   Pressable,
   Dimensions,
+  Animated,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { Picker } from '@react-native-picker/picker';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useTranslation } from 'react-i18next';
 import * as Haptics from 'expo-haptics';
-import * as Clipboard from 'expo-clipboard';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LineChart } from 'react-native-chart-kit';
 import { Currency, Calculation } from '@/types';
@@ -23,8 +21,9 @@ import { generateChartData } from '@/utils/mockData';
 
 const { width } = Dimensions.get('window');
 
-const quickAmounts = [100, 200, 500, 1000];
+const quickAmounts = [100, 500, 1000, 5000];
 
+// Exchange rates with TL as base
 const exchangeRates: Record<string, number> = {
   'TL-EUR': 1 / 35.20,
   'EUR-TL': 35.20,
@@ -38,95 +37,197 @@ const exchangeRates: Record<string, number> = {
   'GBP-EUR': 41.05 / 35.20,
   'USD-GBP': 32.10 / 41.05,
   'GBP-USD': 41.05 / 32.10,
+  'TL-TL': 1,
+  'EUR-EUR': 1,
+  'USD-USD': 1,
+  'GBP-GBP': 1,
 };
+
+const currencyIcons: Record<Currency, string> = {
+  TL: '₺',
+  EUR: '€',
+  USD: '$',
+  GBP: '£',
+};
+
+const currencyFlags: Record<Currency, string> = {
+  TL: '🇹🇷',
+  EUR: '🇪🇺',
+  USD: '🇺🇸',
+  GBP: '🇬🇧',
+};
+
+interface ConversionResult {
+  currency: Currency;
+  amount: number;
+}
 
 export default function CalculatorScreen() {
   const { colors } = useTheme();
   const { t } = useTranslation();
-  const [fromCurrency, setFromCurrency] = useState<Currency>('EUR');
-  const [toCurrency, setToCurrency] = useState<Currency>('TL');
+  const insets = useSafeAreaInsets();
+  const [baseCurrency, setBaseCurrency] = useState<Currency>('TL');
   const [amount, setAmount] = useState('100');
-  const [result, setResult] = useState('3520.00');
+  const [conversions, setConversions] = useState<ConversionResult[]>([]);
   const [recentCalculations, setRecentCalculations] = useState<Calculation[]>([]);
-  const [copied, setCopied] = useState(false);
+  const swapAnimation = useRef(new Animated.Value(0)).current;
+  const scaleAnimations = useRef(quickAmounts.map(() => new Animated.Value(1))).current;
 
-  useEffect(() => {
-    loadRecentCalculations();
-  }, []);
-
-  useEffect(() => {
-    if (!amount || fromCurrency === toCurrency) {
-      setResult('0.00');
-      return;
-    }
-
-    const numAmount = parseFloat(amount);
-    if (isNaN(numAmount)) {
-      setResult('0.00');
-      return;
-    }
-
-    const rateKey = `${fromCurrency}-${toCurrency}`;
-    const rate = exchangeRates[rateKey] || 1;
-    const converted = numAmount * rate;
-
-    setResult(converted.toFixed(2));
-
-    // Save calculation
-    if (numAmount > 0) {
-      const calc: Calculation = {
-        id: Date.now().toString(),
-        fromCurrency,
-        toCurrency,
-        fromAmount: numAmount,
-        toAmount: converted,
-        timestamp: new Date(),
-      };
-      const updated = [calc, ...recentCalculations.slice(0, 2)];
-      setRecentCalculations(updated);
-      AsyncStorage.setItem('recentCalculations', JSON.stringify(updated)).catch(err =>
-        console.error('Error saving calculation:', err)
-      );
-    }
-  }, [amount, fromCurrency, toCurrency, recentCalculations]);
-
-  const loadRecentCalculations = async () => {
+  const loadRecentCalculations = useCallback(async () => {
     try {
-      const stored = await AsyncStorage.getItem('recentCalculations');
+      const stored = await AsyncStorage.getItem('calculatorHistory');
       if (stored) {
-        setRecentCalculations(JSON.parse(stored));
+        const parsed = JSON.parse(stored);
+        setRecentCalculations(
+          parsed.map((calc: any) => ({
+            ...calc,
+            timestamp: new Date(calc.timestamp),
+          }))
+        );
       }
     } catch (error) {
       console.error('Error loading calculations:', error);
     }
-  };
+  }, []);
 
+  const saveCalculation = useCallback(
+    async (from: Currency, to: Currency, fromAmt: number, toAmt: number) => {
+      const calc: Calculation = {
+        id: Date.now().toString(),
+        fromCurrency: from,
+        toCurrency: to,
+        fromAmount: fromAmt,
+        toAmount: toAmt,
+        timestamp: new Date(),
+      };
 
+      const updated = [calc, ...recentCalculations].slice(0, 10);
+      setRecentCalculations(updated);
 
-  const handleQuickAmount = (value: number) => {
+      try {
+        await AsyncStorage.setItem('calculatorHistory', JSON.stringify(updated));
+      } catch (error) {
+        console.error('Error saving calculation:', error);
+      }
+    },
+    [recentCalculations]
+  );
+
+  const calculateConversions = useCallback(() => {
+    const numAmount = parseFloat(amount || '0');
+    if (isNaN(numAmount)) {
+      setConversions([]);
+      return;
+    }
+
+    const targetCurrencies: Currency[] = ['TL', 'USD', 'EUR', 'GBP'];
+    const results: ConversionResult[] = targetCurrencies
+      .filter((currency) => currency !== baseCurrency)
+      .map((currency) => {
+        const rateKey = `${baseCurrency}-${currency}`;
+        const rate = exchangeRates[rateKey] || 1;
+        return {
+          currency,
+          amount: numAmount * rate,
+        };
+      });
+
+    setConversions(results);
+
+    // Save to history if amount is significant
+    if (numAmount >= 10 && results.length > 0) {
+      const primaryResult = results[0];
+      saveCalculation(baseCurrency, primaryResult.currency, numAmount, primaryResult.amount);
+    }
+  }, [amount, baseCurrency, saveCalculation]);
+
+  useEffect(() => {
+    loadRecentCalculations();
+  }, [loadRecentCalculations]);
+
+  useEffect(() => {
+    calculateConversions();
+  }, [calculateConversions]);
+
+  const handleQuickAmount = (value: number, index: number) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+
+    // Animate button press
+    Animated.sequence([
+      Animated.timing(scaleAnimations[index], {
+        toValue: 0.9,
+        duration: 100,
+        useNativeDriver: true,
+      }),
+      Animated.timing(scaleAnimations[index], {
+        toValue: 1,
+        duration: 100,
+        useNativeDriver: true,
+      }),
+    ]).start();
+
     setAmount(value.toString());
   };
 
-  const handleReverse = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    setFromCurrency(toCurrency);
-    setToCurrency(fromCurrency);
+  const handleSwapCurrency = () => {
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+
+    // Animate swap
+    Animated.sequence([
+      Animated.timing(swapAnimation, {
+        toValue: 1,
+        duration: 200,
+        useNativeDriver: true,
+      }),
+      Animated.timing(swapAnimation, {
+        toValue: 0,
+        duration: 200,
+        useNativeDriver: true,
+      }),
+    ]).start();
+
+    // Cycle through currencies
+    const currencies: Currency[] = ['TL', 'EUR', 'USD', 'GBP'];
+    const currentIndex = currencies.indexOf(baseCurrency);
+    const nextIndex = (currentIndex + 1) % currencies.length;
+    setBaseCurrency(currencies[nextIndex]);
   };
 
-  const handleCopy = async () => {
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    await Clipboard.setStringAsync(result);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+  const handleDigitPress = (digit: string) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+
+    if (digit === '⌫') {
+      setAmount((prev) => prev.slice(0, -1) || '0');
+    } else if (digit === '.' && amount.includes('.')) {
+      return;
+    } else if (digit === 'C') {
+      setAmount('0');
+    } else {
+      setAmount((prev) => {
+        if (prev === '0' && digit !== '.') return digit;
+        if (prev.length >= 12) return prev;
+        return prev + digit;
+      });
+    }
   };
+
+  const handleHistoryItemPress = (calc: Calculation) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    setBaseCurrency(calc.fromCurrency);
+    setAmount(calc.fromAmount.toString());
+  };
+
+  const swapRotate = swapAnimation.interpolate({
+    inputRange: [0, 1],
+    outputRange: ['0deg', '180deg'],
+  });
 
   const chartData = generateChartData(7);
   const data = {
-    labels: chartData.map(d => d.date.split(' ')[1]),
+    labels: chartData.map((d) => d.date.split(' ')[1]),
     datasets: [
       {
-        data: chartData.map(d => d.value),
+        data: chartData.map((d) => d.value),
         color: (opacity = 1) => colors.accent,
         strokeWidth: 2,
       },
@@ -148,8 +249,18 @@ export default function CalculatorScreen() {
     },
   };
 
+  const keypadButtons = [
+    ['7', '8', '9'],
+    ['4', '5', '6'],
+    ['1', '2', '3'],
+    ['.', '0', '⌫'],
+  ];
+
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top']}>
+    <SafeAreaView
+      style={[styles.container, { backgroundColor: colors.background }]}
+      edges={['top']}
+    >
       <View style={styles.header}>
         <Text style={[styles.title, { color: colors.text }]}>
           {t('calculatorTitle')}
@@ -158,116 +269,155 @@ export default function CalculatorScreen() {
 
       <ScrollView
         style={styles.scrollView}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]}
         showsVerticalScrollIndicator={false}
       >
         {/* Quick Amount Buttons */}
         <View style={styles.quickAmountsContainer}>
-          {quickAmounts.map((value) => (
-            <TouchableOpacity
+          {quickAmounts.map((value, index) => (
+            <Animated.View
               key={value}
-              style={[
-                styles.quickAmountButton,
-                {
-                  backgroundColor: colors.card,
-                  borderColor: colors.accent,
-                },
-              ]}
-              onPress={() => handleQuickAmount(value)}
+              style={{ flex: 1, transform: [{ scale: scaleAnimations[index] }] }}
             >
-              <Text style={[styles.quickAmountText, { color: colors.accent }]}>
-                {value}
-              </Text>
-            </TouchableOpacity>
+              <TouchableOpacity
+                style={[
+                  styles.quickAmountButton,
+                  {
+                    backgroundColor: colors.card,
+                    borderColor: colors.accent,
+                  },
+                ]}
+                onPress={() => handleQuickAmount(value, index)}
+                activeOpacity={0.7}
+              >
+                <Text style={[styles.quickAmountText, { color: colors.accent }]}>
+                  {value >= 1000 ? `${value / 1000}K` : value}
+                </Text>
+              </TouchableOpacity>
+            </Animated.View>
           ))}
         </View>
 
-        {/* From Currency */}
+        {/* Input Currency Card */}
         <View style={[styles.inputCard, { backgroundColor: colors.card }]}>
-          <View style={styles.inputRow}>
-            <TextInput
-              style={[styles.input, { color: colors.text }]}
-              value={amount}
-              onChangeText={setAmount}
-              keyboardType="numeric"
-              placeholder="0.00"
-              placeholderTextColor={colors.textSecondary}
-            />
-            <View style={[styles.pickerContainer, { backgroundColor: colors.primary }]}>
-              <Picker
-                selectedValue={fromCurrency}
-                onValueChange={(value) => setFromCurrency(value as Currency)}
-                style={styles.picker}
-                dropdownIconColor="#FFFFFF"
-              >
-                <Picker.Item label="TL" value="TL" color="#FFFFFF" />
-                <Picker.Item label="EUR" value="EUR" color="#FFFFFF" />
-                <Picker.Item label="USD" value="USD" color="#FFFFFF" />
-                <Picker.Item label="GBP" value="GBP" color="#FFFFFF" />
-              </Picker>
+          <View style={styles.currencyHeader}>
+            <View style={styles.currencyLabelRow}>
+              <Text style={styles.currencyFlag}>{currencyFlags[baseCurrency]}</Text>
+              <Text style={[styles.currencyLabel, { color: colors.text }]}>
+                {baseCurrency}
+              </Text>
             </View>
+            <TouchableOpacity
+              style={[styles.swapButton, { backgroundColor: colors.accent }]}
+              onPress={handleSwapCurrency}
+              activeOpacity={0.8}
+            >
+              <Animated.View style={{ transform: [{ rotate: swapRotate }] }}>
+                <Ionicons name="swap-horizontal" size={20} color="#FFFFFF" />
+              </Animated.View>
+            </TouchableOpacity>
+          </View>
+
+          <View style={styles.amountContainer}>
+            <Text style={[styles.currencySymbol, { color: colors.textSecondary }]}>
+              {currencyIcons[baseCurrency]}
+            </Text>
+            <Text
+              style={[styles.amountText, { color: colors.text }]}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+            >
+              {amount || '0'}
+            </Text>
           </View>
         </View>
 
-        {/* Reverse Button */}
-        <View style={styles.reverseContainer}>
-          <TouchableOpacity
-            style={[styles.reverseButton, { backgroundColor: colors.accent }]}
-            onPress={handleReverse}
-          >
-            <Ionicons name="swap-vertical" size={24} color="#FFFFFF" />
-            <Text style={styles.reverseText}>{t('convert')}</Text>
-          </TouchableOpacity>
+        {/* Conversion Results */}
+        <View style={styles.conversionsContainer}>
+          {conversions.map((conversion) => (
+            <View
+              key={conversion.currency}
+              style={[styles.conversionCard, { backgroundColor: colors.card }]}
+            >
+              <View style={styles.conversionHeader}>
+                <View style={styles.currencyLabelRow}>
+                  <Text style={styles.conversionFlag}>
+                    {currencyFlags[conversion.currency]}
+                  </Text>
+                  <Text style={[styles.conversionCurrency, { color: colors.text }]}>
+                    {conversion.currency}
+                  </Text>
+                </View>
+                <Ionicons name="trending-up" size={16} color={colors.success} />
+              </View>
+              <View style={styles.conversionAmountRow}>
+                <Text style={[styles.conversionSymbol, { color: colors.textSecondary }]}>
+                  {currencyIcons[conversion.currency]}
+                </Text>
+                <Text
+                  style={[styles.conversionAmount, { color: colors.text }]}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                >
+                  {conversion.amount.toLocaleString('en-US', {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2,
+                  })}
+                </Text>
+              </View>
+            </View>
+          ))}
         </View>
 
-        {/* To Currency */}
-        <View style={[styles.inputCard, { backgroundColor: colors.card }]}>
-          <View style={styles.inputRow}>
-            <View style={styles.resultContainer}>
-              <Text style={[styles.resultText, { color: colors.text }]}>
-                {result}
-              </Text>
+        {/* Custom Keypad */}
+        <View style={[styles.keypadContainer, { backgroundColor: colors.card }]}>
+          {keypadButtons.map((row, rowIndex) => (
+            <View key={rowIndex} style={styles.keypadRow}>
+              {row.map((button) => (
+                <TouchableOpacity
+                  key={button}
+                  style={[
+                    styles.keypadButton,
+                    button === '⌫' && { backgroundColor: colors.error + '20' },
+                  ]}
+                  onPress={() => handleDigitPress(button)}
+                  activeOpacity={0.6}
+                >
+                  {button === '⌫' ? (
+                    <Ionicons name="backspace-outline" size={28} color={colors.error} />
+                  ) : (
+                    <Text
+                      style={[
+                        styles.keypadButtonText,
+                        { color: colors.text },
+                        button === '.' && { fontSize: 32 },
+                      ]}
+                    >
+                      {button}
+                    </Text>
+                  )}
+                </TouchableOpacity>
+              ))}
             </View>
-            <View style={[styles.pickerContainer, { backgroundColor: colors.primary }]}>
-              <Picker
-                selectedValue={toCurrency}
-                onValueChange={(value) => setToCurrency(value as Currency)}
-                style={styles.picker}
-                dropdownIconColor="#FFFFFF"
-              >
-                <Picker.Item label="TL" value="TL" color="#FFFFFF" />
-                <Picker.Item label="EUR" value="EUR" color="#FFFFFF" />
-                <Picker.Item label="USD" value="USD" color="#FFFFFF" />
-                <Picker.Item label="GBP" value="GBP" color="#FFFFFF" />
-              </Picker>
-            </View>
-          </View>
+          ))}
           <TouchableOpacity
-            style={[styles.copyButton, { borderTopColor: colors.border }]}
-            onPress={handleCopy}
+            style={[styles.clearButton, { backgroundColor: colors.primary }]}
+            onPress={() => handleDigitPress('C')}
+            activeOpacity={0.8}
           >
-            <Ionicons
-              name={copied ? 'checkmark-circle' : 'copy-outline'}
-              size={24}
-              color={copied ? colors.success : colors.textSecondary}
-            />
-            {copied && (
-              <Text style={[styles.copiedText, { color: colors.success }]}>
-                {t('copied')}
-              </Text>
-            )}
+            <Text style={styles.clearButtonText}>Clear</Text>
           </TouchableOpacity>
         </View>
 
         {/* 7-Day Chart */}
         <View style={[styles.chartCard, { backgroundColor: colors.card }]}>
           <Text style={[styles.sectionTitle, { color: colors.text }]}>
-            {t('recentCalculations')}
+            {t('chartTitle')}
           </Text>
           <View style={styles.chartWrapper}>
             <LineChart
               data={data}
-              width={width - 80}
+              width={width - 72}
               height={180}
               chartConfig={chartConfig}
               bezier
@@ -282,30 +432,45 @@ export default function CalculatorScreen() {
             <Text style={[styles.sectionTitle, { color: colors.text }]}>
               {t('recentCalculations')}
             </Text>
-            {recentCalculations.map((calc) => (
-              <Pressable
-                key={calc.id}
-                style={[styles.recentCard, { backgroundColor: colors.card }]}
-                onPress={() => {
-                  setFromCurrency(calc.fromCurrency);
-                  setToCurrency(calc.toCurrency);
-                  setAmount(calc.fromAmount.toString());
-                }}
-              >
-                <View style={styles.recentRow}>
-                  <Text style={[styles.recentAmount, { color: colors.text }]}>
-                    {calc.fromAmount.toFixed(2)} {calc.fromCurrency}
-                  </Text>
-                  <Ionicons name="arrow-forward" size={20} color={colors.textSecondary} />
-                  <Text style={[styles.recentAmount, { color: colors.text }]}>
-                    {calc.toAmount.toFixed(2)} {calc.toCurrency}
-                  </Text>
-                </View>
-                <Text style={[styles.recentTime, { color: colors.textSecondary }]}>
-                  {new Date(calc.timestamp).toLocaleTimeString()}
-                </Text>
-              </Pressable>
-            ))}
+            {recentCalculations.map((calc) => {
+              const timeAgo = getTimeAgo(calc.timestamp);
+              return (
+                <Pressable
+                  key={calc.id}
+                  style={[styles.recentCard, { backgroundColor: colors.card }]}
+                  onPress={() => handleHistoryItemPress(calc)}
+                  android_ripple={{ color: colors.primary + '20' }}
+                >
+                  <View style={styles.recentCardContent}>
+                    <View style={styles.recentAmountRow}>
+                      <Text style={[styles.recentAmount, { color: colors.text }]}>
+                        {currencyIcons[calc.fromCurrency]}{' '}
+                        {calc.fromAmount.toLocaleString('en-US', {
+                          maximumFractionDigits: 2,
+                        })}{' '}
+                        {calc.fromCurrency}
+                      </Text>
+                      <Ionicons
+                        name="arrow-forward"
+                        size={18}
+                        color={colors.textSecondary}
+                      />
+                      <Text style={[styles.recentAmount, { color: colors.text }]}>
+                        {currencyIcons[calc.toCurrency]}{' '}
+                        {calc.toAmount.toLocaleString('en-US', {
+                          maximumFractionDigits: 2,
+                        })}{' '}
+                        {calc.toCurrency}
+                      </Text>
+                    </View>
+                    <Text style={[styles.recentTime, { color: colors.textSecondary }]}>
+                      {timeAgo}
+                    </Text>
+                  </View>
+                  <Ionicons name="reload-circle" size={24} color={colors.accent} />
+                </Pressable>
+              );
+            })}
           </View>
         )}
       </ScrollView>
@@ -313,115 +478,200 @@ export default function CalculatorScreen() {
   );
 }
 
+function getTimeAgo(date: Date): string {
+  const now = new Date();
+  const seconds = Math.floor((now.getTime() - date.getTime()) / 1000);
+
+  if (seconds < 60) return 'just now';
+  if (seconds < 3600) return `${Math.floor(seconds / 60)}m ago`;
+  if (seconds < 86400) return `${Math.floor(seconds / 3600)}h ago`;
+  return `${Math.floor(seconds / 86400)}d ago`;
+}
+
 const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
   header: {
-    paddingHorizontal: 20,
+    paddingHorizontal: 24,
     paddingTop: 16,
     paddingBottom: 12,
   },
   title: {
-    fontSize: 28,
+    fontSize: 32,
     fontWeight: 'bold',
+    letterSpacing: -0.5,
   },
   scrollView: {
     flex: 1,
   },
   content: {
-    padding: 20,
-    paddingBottom: 40,
+    padding: 24,
   },
   quickAmountsContainer: {
     flexDirection: 'row',
-    gap: 10,
-    marginBottom: 20,
+    gap: 12,
+    marginBottom: 24,
   },
   quickAmountButton: {
-    flex: 1,
-    paddingVertical: 12,
+    paddingVertical: 14,
     borderRadius: 12,
     alignItems: 'center',
     borderWidth: 2,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 4,
+    elevation: 2,
   },
   quickAmountText: {
-    fontSize: 16,
-    fontWeight: '600',
+    fontSize: 18,
+    fontWeight: '700',
   },
   inputCard: {
+    borderRadius: 20,
+    padding: 24,
+    marginBottom: 20,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.12,
+    shadowRadius: 12,
+    elevation: 5,
+  },
+  currencyHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  currencyLabelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  currencyFlag: {
+    fontSize: 24,
+  },
+  currencyLabel: {
+    fontSize: 20,
+    fontWeight: '700',
+    letterSpacing: 0.5,
+  },
+  swapButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    justifyContent: 'center',
+    alignItems: 'center',
+    shadowColor: '#F97316',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.3,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  amountContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  currencySymbol: {
+    fontSize: 36,
+    fontWeight: '600',
+  },
+  amountText: {
+    flex: 1,
+    fontSize: 48,
+    fontWeight: 'bold',
+    letterSpacing: -1,
+  },
+  conversionsContainer: {
+    gap: 12,
+    marginBottom: 24,
+  },
+  conversionCard: {
     borderRadius: 16,
     padding: 20,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
+    shadowOpacity: 0.08,
     shadowRadius: 8,
     elevation: 3,
   },
-  inputRow: {
+  conversionHeader: {
     flexDirection: 'row',
+    justifyContent: 'space-between',
     alignItems: 'center',
-    gap: 12,
+    marginBottom: 12,
   },
-  input: {
-    flex: 1,
-    fontSize: 32,
-    fontWeight: 'bold',
+  conversionFlag: {
+    fontSize: 20,
   },
-  resultContainer: {
-    flex: 1,
-  },
-  resultText: {
-    fontSize: 32,
-    fontWeight: 'bold',
-  },
-  pickerContainer: {
-    borderRadius: 12,
-    overflow: 'hidden',
-    width: 100,
-  },
-  picker: {
-    color: '#FFFFFF',
-    height: 50,
-  },
-  reverseContainer: {
-    alignItems: 'center',
-    marginVertical: 16,
-  },
-  reverseButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 24,
-    paddingVertical: 12,
-    borderRadius: 24,
-  },
-  reverseText: {
-    color: '#FFFFFF',
+  conversionCurrency: {
     fontSize: 16,
-    fontWeight: '600',
+    fontWeight: '700',
   },
-  copyButton: {
+  conversionAmountRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    marginTop: 12,
-    paddingTop: 12,
-    borderTopWidth: 1,
+    gap: 6,
   },
-  copiedText: {
-    fontSize: 14,
+  conversionSymbol: {
+    fontSize: 24,
     fontWeight: '600',
+  },
+  conversionAmount: {
+    flex: 1,
+    fontSize: 32,
+    fontWeight: 'bold',
+    letterSpacing: -0.5,
+  },
+  keypadContainer: {
+    borderRadius: 20,
+    padding: 16,
+    marginBottom: 24,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
+    elevation: 3,
+  },
+  keypadRow: {
+    flexDirection: 'row',
+    gap: 12,
+    marginBottom: 12,
+  },
+  keypadButton: {
+    flex: 1,
+    aspectRatio: 1.5,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderRadius: 12,
+    backgroundColor: 'transparent',
+  },
+  keypadButtonText: {
+    fontSize: 28,
+    fontWeight: '600',
+  },
+  clearButton: {
+    paddingVertical: 16,
+    borderRadius: 12,
+    alignItems: 'center',
+    marginTop: 4,
+  },
+  clearButtonText: {
+    color: '#FFFFFF',
+    fontSize: 18,
+    fontWeight: '700',
   },
   chartCard: {
-    borderRadius: 16,
-    padding: 20,
-    marginTop: 20,
+    borderRadius: 20,
+    padding: 24,
+    marginBottom: 24,
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    elevation: 3,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.12,
+    shadowRadius: 12,
+    elevation: 5,
   },
   chartWrapper: {
     alignItems: 'center',
@@ -431,34 +681,43 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   recentSection: {
-    marginTop: 24,
+    marginBottom: 24,
   },
   sectionTitle: {
-    fontSize: 18,
+    fontSize: 20,
     fontWeight: 'bold',
-    marginBottom: 12,
+    marginBottom: 16,
+    letterSpacing: -0.3,
   },
   recentCard: {
-    borderRadius: 12,
-    padding: 16,
-    marginBottom: 10,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 4,
-    elevation: 2,
-  },
-  recentRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    marginBottom: 4,
+    justifyContent: 'space-between',
+    borderRadius: 16,
+    padding: 18,
+    marginBottom: 12,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 6,
+    elevation: 2,
+  },
+  recentCardContent: {
+    flex: 1,
+  },
+  recentAmountRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 6,
+    flexWrap: 'wrap',
   },
   recentAmount: {
     fontSize: 16,
     fontWeight: '600',
   },
   recentTime: {
-    fontSize: 12,
+    fontSize: 13,
+    marginTop: 2,
   },
 });
