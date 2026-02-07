@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import {
   View,
   Text,
@@ -9,6 +9,13 @@ import {
   ScrollView,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import Animated, {
+  useSharedValue,
+  useAnimatedStyle,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
+import { BlurView } from 'expo-blur';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useTranslation } from 'react-i18next';
 import { LineChart } from 'react-native-chart-kit';
@@ -26,6 +33,33 @@ interface ChartModalProps {
 export default function ChartModal({ visible, currency, onClose }: ChartModalProps) {
   const { colors } = useTheme();
   const { t } = useTranslation();
+
+  // Animation values
+  const opacity = useSharedValue(0);
+  const translateY = useSharedValue(50);
+
+  useEffect(() => {
+    if (visible) {
+      opacity.value = withTiming(1, { duration: 300 });
+      translateY.value = withSpring(0, {
+        damping: 20,
+        stiffness: 90,
+      });
+    } else {
+      opacity.value = withTiming(0, { duration: 200 });
+      translateY.value = withTiming(50, { duration: 200 });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible]);
+
+  const animatedBackdropStyle = useAnimatedStyle(() => ({
+    opacity: opacity.value,
+  }));
+
+  const animatedContentStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: translateY.value }],
+    opacity: opacity.value,
+  }));
 
   const chartData = generateChartData(7);
   const values = chartData.map(d => d.value);
@@ -49,28 +83,40 @@ export default function ChartModal({ visible, currency, onClose }: ChartModalPro
     backgroundGradientFrom: colors.card,
     backgroundGradientTo: colors.card,
     decimalPlaces: 2,
-    color: (opacity = 1) => colors.accent,
+    color: (opacity = 1) => `rgba(249, 115, 22, ${opacity})`,
     labelColor: (opacity = 1) => colors.textSecondary,
     style: {
       borderRadius: 16,
     },
     propsForDots: {
-      r: '5',
-      strokeWidth: '2',
-      stroke: colors.accent,
+      r: '6',
+      strokeWidth: '3',
+      stroke: '#F97316',
+      fill: '#FFFFFF',
+    },
+    propsForBackgroundLines: {
+      strokeDasharray: '',
+      stroke: colors.border,
+      strokeWidth: 1,
     },
   };
 
   return (
     <Modal
       visible={visible}
-      animationType="slide"
+      animationType="none"
       transparent={true}
       onRequestClose={onClose}
     >
       <View style={styles.modalOverlay}>
-        <Pressable style={styles.backdrop} onPress={onClose} />
-        <View style={[styles.modalContent, { backgroundColor: colors.background }]}>
+        <Animated.View style={[styles.backdrop, animatedBackdropStyle]}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
+          <BlurView intensity={20} style={StyleSheet.absoluteFill} tint="dark" />
+        </Animated.View>
+        <Animated.View style={[styles.modalContent, { backgroundColor: colors.background }, animatedContentStyle]}>
+          <View style={styles.dragHandle}>
+            <View style={[styles.dragHandleBar, { backgroundColor: colors.border }]} />
+          </View>
           <View style={styles.header}>
             <Text style={[styles.title, { color: colors.text }]}>
               {currency} / TL - {t('chartTitle')}
@@ -124,7 +170,7 @@ export default function ChartModal({ visible, currency, onClose }: ChartModalPro
               </View>
             </View>
           </ScrollView>
-        </View>
+        </Animated.View>
       </View>
     </Modal>
   );
@@ -137,13 +183,28 @@ const styles = StyleSheet.create({
   },
   backdrop: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    backgroundColor: 'rgba(0, 0, 0, 0.6)',
   },
   modalContent: {
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    padding: 24,
+    borderTopLeftRadius: 32,
+    borderTopRightRadius: 32,
+    paddingHorizontal: 24,
+    paddingBottom: 24,
     maxHeight: '90%',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: -4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 12,
+    elevation: 20,
+  },
+  dragHandle: {
+    alignItems: 'center',
+    paddingVertical: 12,
+  },
+  dragHandleBar: {
+    width: 40,
+    height: 4,
+    borderRadius: 2,
   },
   header: {
     flexDirection: 'row',
@@ -174,8 +235,13 @@ const styles = StyleSheet.create({
   statCard: {
     flex: 1,
     padding: 16,
-    borderRadius: 12,
+    borderRadius: 16,
     alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 2,
   },
   statLabel: {
     fontSize: 12,

@@ -10,12 +10,21 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import Animated, {
+  useSharedValue,
+  useAnimatedStyle,
+  withRepeat,
+  withTiming,
+  cancelAnimation,
+  Easing,
+} from 'react-native-reanimated';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useTranslation } from 'react-i18next';
 import * as Haptics from 'expo-haptics';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import CurrencyCard from '@/components/CurrencyCard';
 import ChartModal from '@/components/ChartModal';
+import InfoTooltip from '@/components/InfoTooltip';
 import { ExchangeRate, Currency } from '@/types';
 import { mockExchangeRates } from '@/utils/mockData';
 import { formatTime } from '@/utils/formatters';
@@ -30,6 +39,10 @@ export default function HomeScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [selectedCurrency, setSelectedCurrency] = useState<Currency | null>(null);
   const [chartModalVisible, setChartModalVisible] = useState(false);
+  const [infoTooltipVisible, setInfoTooltipVisible] = useState(false);
+
+  // Animation for refresh button
+  const rotation = useSharedValue(0);
 
   useEffect(() => {
     loadCachedRates();
@@ -76,6 +89,16 @@ export default function HomeScreen() {
     setRefreshing(true);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
 
+    // Start rotation animation
+    rotation.value = withRepeat(
+      withTiming(360, {
+        duration: 1000,
+        easing: Easing.linear,
+      }),
+      -1,
+      false
+    );
+
     // Simulate API call
     setTimeout(async () => {
       const updatedRates = mockExchangeRates.map(rate => ({
@@ -90,9 +113,21 @@ export default function HomeScreen() {
       const timestamp = new Date();
       setLastUpdated(timestamp);
       await cacheRates(updatedRates, timestamp);
+
+      // Stop rotation animation
+      cancelAnimation(rotation);
+      rotation.value = withTiming(0, { duration: 200 });
+
       setRefreshing(false);
     }, 1000);
   };
+
+  // Animated style for refresh button
+  const animatedRefreshStyle = useAnimatedStyle(() => {
+    return {
+      transform: [{ rotate: `${rotation.value}deg` }],
+    };
+  });
 
   const handleCardPress = (currency: Currency) => {
     setSelectedCurrency(currency);
@@ -100,11 +135,8 @@ export default function HomeScreen() {
   };
 
   const handleInfoPress = () => {
-    Alert.alert(
-      t('sourceInfo'),
-      t('sourceInfoDetailed'),
-      [{ text: t('ok'), style: 'default' }]
-    );
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setInfoTooltipVisible(true);
   };
 
   return (
@@ -123,7 +155,9 @@ export default function HomeScreen() {
           style={[styles.refreshButton, { backgroundColor: colors.accent }]}
           onPress={refreshRates}
         >
-          <Ionicons name="refresh" size={24} color="#FFFFFF" />
+          <Animated.View style={animatedRefreshStyle}>
+            <Ionicons name="refresh" size={24} color="#FFFFFF" />
+          </Animated.View>
         </TouchableOpacity>
       </View>
 
@@ -166,6 +200,11 @@ export default function HomeScreen() {
           onClose={() => setChartModalVisible(false)}
         />
       )}
+
+      <InfoTooltip
+        visible={infoTooltipVisible}
+        onClose={() => setInfoTooltipVisible(false)}
+      />
     </SafeAreaView>
   );
 }
@@ -178,14 +217,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingTop: 16,
-    paddingBottom: 12,
+    paddingHorizontal: 24,
+    paddingTop: 20,
+    paddingBottom: 16,
   },
   appTitle: {
-    fontSize: 32,
+    fontSize: 34,
     fontWeight: 'bold',
-    marginBottom: 4,
+    marginBottom: 6,
+    letterSpacing: -0.5,
   },
   lastUpdatedContainer: {
     flexDirection: 'row',
@@ -196,17 +236,22 @@ const styles = StyleSheet.create({
     fontSize: 13,
   },
   refreshButton: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+    width: 52,
+    height: 52,
+    borderRadius: 26,
     justifyContent: 'center',
     alignItems: 'center',
+    shadowColor: '#F97316',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 6,
   },
   scrollView: {
     flex: 1,
   },
   content: {
-    padding: 20,
+    padding: 24,
     paddingBottom: 40,
   },
   offlineBanner: {

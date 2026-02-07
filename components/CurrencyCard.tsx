@@ -7,6 +7,7 @@ import {
   TouchableOpacity,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import Svg, { Polyline } from 'react-native-svg';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useTranslation } from 'react-i18next';
 import * as Haptics from 'expo-haptics';
@@ -34,6 +35,33 @@ export default function CurrencyCard({ rate, onPress, onInfoPress }: CurrencyCar
     onInfoPress();
   };
 
+  // Generate mini sparkline data (last 7 points)
+  const generateSparklineData = () => {
+    const points: number[] = [];
+    const baseValue = rate.buy;
+    for (let i = 6; i >= 0; i--) {
+      points.push(baseValue + (Math.random() - 0.5) * 0.5 - (i * 0.05));
+    }
+    return points;
+  };
+
+  const sparklineData = generateSparklineData();
+  const sparklineWidth = 60;
+  const sparklineHeight = 20;
+
+  // Normalize data for SVG rendering
+  const minValue = Math.min(...sparklineData);
+  const maxValue = Math.max(...sparklineData);
+  const range = maxValue - minValue || 1;
+
+  const sparklinePoints = sparklineData
+    .map((value, index) => {
+      const x = (index / (sparklineData.length - 1)) * sparklineWidth;
+      const y = sparklineHeight - ((value - minValue) / range) * sparklineHeight;
+      return `${x},${y}`;
+    })
+    .join(' ');
+
   return (
     <Pressable
       style={({ pressed }) => [
@@ -47,9 +75,19 @@ export default function CurrencyCard({ rate, onPress, onInfoPress }: CurrencyCar
       onPress={handlePress}
     >
       <View style={styles.header}>
-        <Text style={[styles.title, { color: colors.text }]}>
-          {rate.currency} / TL
-        </Text>
+        <View style={styles.titleContainer}>
+          <Text style={[styles.title, { color: colors.text }]}>
+            {rate.currency} / TL
+          </Text>
+          <Svg width={sparklineWidth} height={sparklineHeight} style={styles.sparkline}>
+            <Polyline
+              points={sparklinePoints}
+              fill="none"
+              stroke={isPositive ? colors.success : colors.error}
+              strokeWidth="2"
+            />
+          </Svg>
+        </View>
         <View style={styles.headerRight}>
           <View
             style={[
@@ -106,13 +144,13 @@ export default function CurrencyCard({ rate, onPress, onInfoPress }: CurrencyCar
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: 16,
-    padding: 20,
-    marginBottom: 16,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    elevation: 3,
+    borderRadius: 20,
+    padding: 24,
+    marginBottom: 20,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.12,
+    shadowRadius: 12,
+    elevation: 5,
   },
   cardPressed: {
     opacity: 0.9,
@@ -124,9 +162,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 16,
   },
+  titleContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
   title: {
-    fontSize: 24,
+    fontSize: 26,
     fontWeight: 'bold',
+    letterSpacing: -0.5,
+  },
+  sparkline: {
+    marginTop: 4,
   },
   headerRight: {
     flexDirection: 'row',
@@ -156,12 +203,14 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   rateLabel: {
-    fontSize: 13,
-    marginBottom: 4,
+    fontSize: 14,
+    marginBottom: 6,
+    fontWeight: '500',
   },
   rateValue: {
-    fontSize: 20,
-    fontWeight: '600',
+    fontSize: 22,
+    fontWeight: '700',
+    letterSpacing: -0.3,
   },
   divider: {
     width: 1,
