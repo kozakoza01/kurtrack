@@ -125,6 +125,9 @@ const resources = {
       thankYouSupport: 'Thank you for your support!',
       resetOnboarding: 'Reset Onboarding',
       debug: 'Debug',
+      security: 'Security',
+      appearance: 'Appearance',
+      profile: 'Profile',
 
       // Offline Mode
       offlineMode: 'Offline Mode',

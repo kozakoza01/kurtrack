@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -7,17 +7,21 @@ import {
   TextInput,
   TouchableOpacity,
   Alert,
+  ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Picker } from '@react-native-picker/picker';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useTranslation } from 'react-i18next';
+import { useAuth } from '@fastshot/auth';
+import { supabase } from '@/lib/supabase';
 import * as Haptics from 'expo-haptics';
 import * as Notifications from 'expo-notifications';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Currency, CurrencyAlarm } from '@/types';
+import { Currency } from '@/types';
 import i18n from '@/contexts/i18n';
+import { LinearGradient } from 'expo-linear-gradient';
 
 // Configure notifications
 Notifications.setNotificationHandler({
@@ -30,50 +34,77 @@ Notifications.setNotificationHandler({
   }),
 });
 
+interface CurrencyAlarm {
+  id: string;
+  currency: Currency;
+  targetRate: number;
+  direction: 'rises' | 'falls';
+  isActive: boolean;
+  createdAt: Date;
+}
+
 export default function AlarmsScreen() {
   const { colors } = useTheme();
   const { t } = useTranslation();
+  const { user, isAuthenticated } = useAuth();
   const [currency, setCurrency] = useState<Currency>('EUR');
   const [targetRate, setTargetRate] = useState('35.00');
   const [direction, setDirection] = useState<'rises' | 'falls'>('falls');
   const [alarms, setAlarms] = useState<CurrencyAlarm[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [showSuccess, setShowSuccess] = useState(false);
+
+  const loadAlarms = useCallback(async () => {
+    setIsLoading(true);
+    try {
+      if (!isAuthenticated || !user) {
+        // Load from local storage
+        const stored = await AsyncStorage.getItem('alarms');
+        if (stored) {
+          setAlarms(JSON.parse(stored));
+        }
+      } else {
+        // Load from cloud
+        const { data, error } = await supabase
+          .from('currency_alarms')
+          .select('*')
+          .eq('user_id', user.id)
+          .order('created_at', { ascending: false });
+
+        if (error) throw error;
+
+        const cloudAlarms: CurrencyAlarm[] = (data || []).map((item) => ({
+          id: item.id,
+          currency: item.currency as Currency,
+          targetRate: parseFloat(item.target_rate.toString()),
+          direction: item.direction as 'rises' | 'falls',
+          isActive: item.is_active,
+          createdAt: new Date(item.created_at),
+        }));
+
+        setAlarms(cloudAlarms);
+        // Sync to local storage
+        await AsyncStorage.setItem('alarms', JSON.stringify(cloudAlarms));
+      }
+    } catch (error) {
+      console.error('Error loading alarms:', error);
+    } finally {
+      setIsLoading(false);
+    }
+  }, [user, isAuthenticated]);
 
   useEffect(() => {
-    const initAlarms = async () => {
+    const init = async () => {
       await loadAlarms();
       await requestNotificationPermissions();
     };
-    initAlarms();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    init();
+  }, [loadAlarms]);
 
   const requestNotificationPermissions = async () => {
     const { status } = await Notifications.requestPermissionsAsync();
     if (status !== 'granted') {
-      Alert.alert(
-        t('error'),
-        t('notificationPermissionRequired')
-      );
-    }
-  };
-
-  const loadAlarms = async () => {
-    try {
-      const stored = await AsyncStorage.getItem('alarms');
-      if (stored) {
-        setAlarms(JSON.parse(stored));
-      }
-    } catch (error) {
-      console.error('Error loading alarms:', error);
-    }
-  };
-
-  const saveAlarms = async (updatedAlarms: CurrencyAlarm[]) => {
-    try {
-      await AsyncStorage.setItem('alarms', JSON.stringify(updatedAlarms));
-      setAlarms(updatedAlarms);
-    } catch (error) {
-      console.error('Error saving alarms:', error);
+      Alert.alert(t('error'), t('notificationPermissionRequired'));
     }
   };
 
@@ -85,66 +116,135 @@ export default function AlarmsScreen() {
 
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
 
-    const newAlarm: CurrencyAlarm = {
-      id: Date.now().toString(),
-      currency,
-      targetRate: parseFloat(targetRate),
-      direction,
-      isActive: true,
-      createdAt: new Date(),
-    };
+    try {
+      if (!isAuthenticated || !user) {
+        // Save locally
+        const newAlarm: CurrencyAlarm = {
+          id: Date.now().toString(),
+          currency,
+          targetRate: parseFloat(targetRate),
+          direction,
+          isActive: true,
+          createdAt: new Date(),
+        };
 
-    const updatedAlarms = [newAlarm, ...alarms];
-    await saveAlarms(updatedAlarms);
+        const updatedAlarms = [newAlarm, ...alarms];
+        setAlarms(updatedAlarms);
+        await AsyncStorage.setItem('alarms', JSON.stringify(updatedAlarms));
+      } else {
+        // Save to cloud
+        const { data, error } = await supabase
+          .from('currency_alarms')
+          .insert({
+            user_id: user.id,
+            currency,
+            target_rate: parseFloat(targetRate),
+            direction,
+            is_active: true,
+          })
+          .select()
+          .single();
 
-    // Schedule notification (for demo purposes)
-    const directionText = direction === 'falls' ? t('rateFell') : t('rateRose');
-    await Notifications.scheduleNotificationAsync({
-      content: {
-        title: t('alarmNotifTitle'),
-        body: `${currency} ${targetRate} TL${i18n.language === 'tr' ? "'ye" : ' to TL'} ${directionText}! ${t('buyNow')}`,
-        data: { alarmId: newAlarm.id },
-      },
-      trigger: null, // Immediate notification for demo
-    });
+        if (error) throw error;
 
-    Alert.alert(t('success'), t('alarmCreatedSuccess'));
-    setTargetRate('35.00');
+        const newAlarm: CurrencyAlarm = {
+          id: data.id,
+          currency: data.currency as Currency,
+          targetRate: parseFloat(data.target_rate.toString()),
+          direction: data.direction as 'rises' | 'falls',
+          isActive: data.is_active,
+          createdAt: new Date(data.created_at),
+        };
+
+        setAlarms([newAlarm, ...alarms]);
+      }
+
+      // Show success animation
+      setShowSuccess(true);
+      setTimeout(() => setShowSuccess(false), 2000);
+
+      // Demo notification
+      const directionText = direction === 'falls' ? t('rateFell') : t('rateRose');
+      await Notifications.scheduleNotificationAsync({
+        content: {
+          title: t('alarmNotifTitle'),
+          body: `${currency} ${targetRate} TL${i18n.language === 'tr' ? "'ye" : ' to TL'} ${directionText}! ${t('buyNow')}`,
+        },
+        trigger: null,
+      });
+
+      setTargetRate('35.00');
+    } catch (error) {
+      console.error('Error creating alarm:', error);
+      Alert.alert(t('error'), 'Failed to create alarm');
+    }
+  };
+
+  const handleToggleAlarm = async (id: string) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+
+    try {
+      const alarm = alarms.find((a) => a.id === id);
+      if (!alarm) return;
+
+      if (!isAuthenticated || !user) {
+        const updatedAlarms = alarms.map((a) =>
+          a.id === id ? { ...a, isActive: !a.isActive } : a
+        );
+        setAlarms(updatedAlarms);
+        await AsyncStorage.setItem('alarms', JSON.stringify(updatedAlarms));
+      } else {
+        await supabase
+          .from('currency_alarms')
+          .update({ is_active: !alarm.isActive })
+          .eq('id', id);
+
+        setAlarms(
+          alarms.map((a) => (a.id === id ? { ...a, isActive: !a.isActive } : a))
+        );
+      }
+    } catch (error) {
+      console.error('Error toggling alarm:', error);
+    }
   };
 
   const handleDeleteAlarm = (id: string) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    Alert.alert(
-      t('delete'),
-      t('confirmDeleteAlarm'),
-      [
-        { text: t('cancel'), style: 'cancel' },
-        {
-          text: t('delete'),
-          style: 'destructive',
-          onPress: () => {
-            const updatedAlarms = alarms.filter(a => a.id !== id);
-            saveAlarms(updatedAlarms);
-          },
-        },
-      ]
-    );
-  };
+    Alert.alert(t('delete'), t('confirmDeleteAlarm'), [
+      { text: t('cancel'), style: 'cancel' },
+      {
+        text: t('delete'),
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            if (isAuthenticated && user) {
+              await supabase.from('currency_alarms').delete().eq('id', id);
+            }
 
-  const handleToggleAlarm = (id: string) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    const updatedAlarms = alarms.map(alarm =>
-      alarm.id === id ? { ...alarm, isActive: !alarm.isActive } : alarm
-    );
-    saveAlarms(updatedAlarms);
+            const updatedAlarms = alarms.filter((a) => a.id !== id);
+            setAlarms(updatedAlarms);
+            await AsyncStorage.setItem('alarms', JSON.stringify(updatedAlarms));
+          } catch (error) {
+            console.error('Error deleting alarm:', error);
+          }
+        },
+      },
+    ]);
   };
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top']}>
+    <SafeAreaView
+      style={[styles.container, { backgroundColor: colors.background }]}
+      edges={['top']}
+    >
       <View style={styles.header}>
-        <Text style={[styles.title, { color: colors.text }]}>
-          {t('alarmsTitle')}
-        </Text>
+        <Text style={[styles.title, { color: colors.text }]}>{t('alarmsTitle')}</Text>
+        {isAuthenticated && (
+          <View style={styles.syncBadge}>
+            <Ionicons name="cloud-done" size={16} color={colors.primary} />
+            <Text style={[styles.syncText, { color: colors.primary }]}>Synced</Text>
+          </View>
+        )}
       </View>
 
       <ScrollView
@@ -195,7 +295,8 @@ export default function AlarmsScreen() {
               style={[
                 styles.directionButton,
                 {
-                  backgroundColor: direction === 'rises' ? colors.primary : colors.background,
+                  backgroundColor:
+                    direction === 'rises' ? colors.primary : colors.background,
                   borderColor: colors.border,
                 },
               ]}
@@ -223,7 +324,8 @@ export default function AlarmsScreen() {
               style={[
                 styles.directionButton,
                 {
-                  backgroundColor: direction === 'falls' ? colors.primary : colors.background,
+                  backgroundColor:
+                    direction === 'falls' ? colors.primary : colors.background,
                   borderColor: colors.border,
                 },
               ]}
@@ -248,38 +350,27 @@ export default function AlarmsScreen() {
             </TouchableOpacity>
           </View>
 
-          <TouchableOpacity
-            style={[styles.setButton, { backgroundColor: colors.accent }]}
-            onPress={handleSetAlarm}
-          >
-            <Ionicons name="notifications" size={20} color="#FFFFFF" />
-            <Text style={styles.setButtonText}>{t('setAlarm')}</Text>
+          <TouchableOpacity style={styles.setButton} onPress={handleSetAlarm}>
+            <LinearGradient
+              colors={[colors.accent, '#FB923C']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 0 }}
+              style={styles.setButtonGradient}
+            >
+              <Ionicons name="notifications" size={20} color="#FFFFFF" />
+              <Text style={styles.setButtonText}>{t('setAlarm')}</Text>
+            </LinearGradient>
           </TouchableOpacity>
-        </View>
 
-        {/* Notification Preview */}
-        <View style={styles.previewSection}>
-          <Text style={[styles.previewTitle, { color: colors.textSecondary }]}>
-            {t('notificationPreview')}
-          </Text>
-          <View style={[styles.notificationPreview, { backgroundColor: colors.card }]}>
-            <View style={styles.notifHeader}>
-              <View style={[styles.notifIcon, { backgroundColor: colors.primary }]}>
-                <Ionicons name="notifications" size={20} color="#FFFFFF" />
-              </View>
-              <View style={styles.notifContent}>
-                <Text style={[styles.notifTitle, { color: colors.text }]}>
-                  {t('alarmNotifTitle')}
-                </Text>
-                <Text style={[styles.notifBody, { color: colors.textSecondary }]}>
-                  {`${currency} ${targetRate} TL${i18n.language === 'tr' ? "'ye" : ' to TL'} ${direction === 'falls' ? t('rateFell') : t('rateRose')}! ${t('buyNow')}`}
-                </Text>
-                <Text style={[styles.notifTime, { color: colors.textSecondary }]}>
-                  {t('now')}
-                </Text>
-              </View>
+          {/* Success Animation */}
+          {showSuccess && (
+            <View style={[styles.successBadge, { backgroundColor: colors.success + '20' }]}>
+              <Ionicons name="checkmark-circle" size={20} color={colors.success} />
+              <Text style={[styles.successText, { color: colors.success }]}>
+                Alarm created!
+              </Text>
             </View>
-          </View>
+          )}
         </View>
 
         {/* Active Alarms */}
@@ -288,7 +379,11 @@ export default function AlarmsScreen() {
             {t('activeAlarms')}
           </Text>
 
-          {alarms.length === 0 ? (
+          {isLoading ? (
+            <View style={styles.loadingContainer}>
+              <ActivityIndicator size="large" color={colors.primary} />
+            </View>
+          ) : alarms.length === 0 ? (
             <View style={[styles.emptyState, { backgroundColor: colors.card }]}>
               <Ionicons name="alarm-outline" size={64} color={colors.textSecondary} />
               <Text style={[styles.emptyTitle, { color: colors.text }]}>
@@ -327,7 +422,9 @@ export default function AlarmsScreen() {
                       ]}
                     >
                       <Ionicons
-                        name={alarm.direction === 'rises' ? 'trending-up' : 'trending-down'}
+                        name={
+                          alarm.direction === 'rises' ? 'trending-up' : 'trending-down'
+                        }
                         size={14}
                         color={alarm.direction === 'rises' ? colors.success : colors.error}
                       />
@@ -335,7 +432,8 @@ export default function AlarmsScreen() {
                         style={[
                           styles.directionBadgeText,
                           {
-                            color: alarm.direction === 'rises' ? colors.success : colors.error,
+                            color:
+                              alarm.direction === 'rises' ? colors.success : colors.error,
                           },
                         ]}
                       >
@@ -395,6 +493,9 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   header: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
     paddingHorizontal: 20,
     paddingTop: 16,
     paddingBottom: 12,
@@ -402,6 +503,19 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 28,
     fontWeight: 'bold',
+  },
+  syncBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 12,
+    backgroundColor: '#1E3A8A20',
+  },
+  syncText: {
+    fontSize: 12,
+    fontWeight: '600',
   },
   scrollView: {
     flex: 1,
@@ -460,63 +574,40 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   setButton: {
+    borderRadius: 12,
+    overflow: 'hidden',
+  },
+  setButtonGradient: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
     paddingVertical: 16,
-    borderRadius: 12,
   },
   setButtonText: {
     color: '#FFFFFF',
     fontSize: 16,
     fontWeight: 'bold',
   },
-  previewSection: {
-    marginTop: 24,
-  },
-  previewTitle: {
-    fontSize: 14,
-    marginBottom: 12,
-  },
-  notificationPreview: {
-    borderRadius: 16,
-    padding: 16,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    elevation: 3,
-  },
-  notifHeader: {
+  successBadge: {
     flexDirection: 'row',
-    gap: 12,
-  },
-  notifIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    justifyContent: 'center',
     alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 12,
+    borderRadius: 12,
+    marginTop: 12,
   },
-  notifContent: {
-    flex: 1,
-  },
-  notifTitle: {
+  successText: {
     fontSize: 14,
     fontWeight: '600',
-    marginBottom: 4,
-  },
-  notifBody: {
-    fontSize: 13,
-    lineHeight: 18,
-    marginBottom: 4,
-  },
-  notifTime: {
-    fontSize: 11,
   },
   alarmsSection: {
     marginTop: 32,
+  },
+  loadingContainer: {
+    paddingVertical: 40,
+    alignItems: 'center',
   },
   emptyState: {
     borderRadius: 16,

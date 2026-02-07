@@ -25,28 +25,40 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import CurrencyCard from '@/components/CurrencyCard';
 import ChartModal from '@/components/ChartModal';
 import InfoTooltip from '@/components/InfoTooltip';
+import WatchlistManager from '@/components/WatchlistManager';
 import { ExchangeRate, Currency } from '@/types';
 import { mockExchangeRates } from '@/utils/mockData';
 import { formatTime } from '@/utils/formatters';
 import { useNetworkStatus } from '@/hooks/useNetworkStatus';
+import { useCloudSync } from '@/hooks/useCloudSync';
 
 export default function HomeScreen() {
   const { colors } = useTheme();
   const { t } = useTranslation();
   const { isOffline } = useNetworkStatus();
+  const { preferences } = useCloudSync();
   const [rates, setRates] = useState<ExchangeRate[]>(mockExchangeRates);
   const [lastUpdated, setLastUpdated] = useState(new Date());
   const [refreshing, setRefreshing] = useState(false);
   const [selectedCurrency, setSelectedCurrency] = useState<Currency | null>(null);
   const [chartModalVisible, setChartModalVisible] = useState(false);
   const [infoTooltipVisible, setInfoTooltipVisible] = useState(false);
+  const [watchlistModalVisible, setWatchlistModalVisible] = useState(false);
+  const [watchlistOrder, setWatchlistOrder] = useState<string[]>(['EUR', 'USD', 'GBP']);
 
   // Animation for refresh button
   const rotation = useSharedValue(0);
 
   useEffect(() => {
     loadCachedRates();
+    loadWatchlistOrder();
   }, []);
+
+  useEffect(() => {
+    if (preferences?.watchlist_order) {
+      setWatchlistOrder(preferences.watchlist_order);
+    }
+  }, [preferences]);
 
   useEffect(() => {
     if (!isOffline && rates.length === 0) {
@@ -69,6 +81,22 @@ export default function HomeScreen() {
     } catch (error) {
       console.error('Error loading cached rates:', error);
     }
+  };
+
+  const loadWatchlistOrder = async () => {
+    try {
+      const stored = await AsyncStorage.getItem('watchlistOrder');
+      if (stored) {
+        setWatchlistOrder(JSON.parse(stored));
+      }
+    } catch (error) {
+      console.error('Error loading watchlist order:', error);
+    }
+  };
+
+  const handleSaveWatchlist = async (newOrder: string[]) => {
+    setWatchlistOrder(newOrder);
+    await AsyncStorage.setItem('watchlistOrder', JSON.stringify(newOrder));
   };
 
   const cacheRates = async (newRates: ExchangeRate[], timestamp: Date) => {
@@ -151,14 +179,25 @@ export default function HomeScreen() {
             </Text>
           </View>
         </View>
-        <TouchableOpacity
-          style={[styles.refreshButton, { backgroundColor: colors.accent }]}
-          onPress={refreshRates}
-        >
-          <Animated.View style={animatedRefreshStyle}>
-            <Ionicons name="refresh" size={24} color="#FFFFFF" />
-          </Animated.View>
-        </TouchableOpacity>
+        <View style={styles.headerActions}>
+          <TouchableOpacity
+            style={[styles.watchlistButton, { backgroundColor: colors.card }]}
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              setWatchlistModalVisible(true);
+            }}
+          >
+            <Ionicons name="list" size={20} color={colors.primary} />
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.refreshButton, { backgroundColor: colors.accent }]}
+            onPress={refreshRates}
+          >
+            <Animated.View style={animatedRefreshStyle}>
+              <Ionicons name="refresh" size={24} color="#FFFFFF" />
+            </Animated.View>
+          </TouchableOpacity>
+        </View>
       </View>
 
       {/* Offline Warning Banner */}
@@ -183,14 +222,17 @@ export default function HomeScreen() {
           />
         }
       >
-        {rates.map((rate) => (
-          <CurrencyCard
-            key={rate.currency}
-            rate={rate}
-            onPress={() => handleCardPress(rate.currency)}
-            onInfoPress={handleInfoPress}
-          />
-        ))}
+        {watchlistOrder
+          .map((currency) => rates.find((r) => r.currency === currency))
+          .filter((rate): rate is ExchangeRate => rate !== undefined)
+          .map((rate) => (
+            <CurrencyCard
+              key={rate.currency}
+              rate={rate}
+              onPress={() => handleCardPress(rate.currency)}
+              onInfoPress={handleInfoPress}
+            />
+          ))}
       </ScrollView>
 
       {selectedCurrency && (
@@ -204,6 +246,13 @@ export default function HomeScreen() {
       <InfoTooltip
         visible={infoTooltipVisible}
         onClose={() => setInfoTooltipVisible(false)}
+      />
+
+      <WatchlistManager
+        visible={watchlistModalVisible}
+        onClose={() => setWatchlistModalVisible(false)}
+        currentOrder={watchlistOrder}
+        onSave={handleSaveWatchlist}
       />
     </SafeAreaView>
   );
@@ -234,6 +283,22 @@ const styles = StyleSheet.create({
   },
   lastUpdatedText: {
     fontSize: 13,
+  },
+  headerActions: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  watchlistButton: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    justifyContent: 'center',
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
   },
   refreshButton: {
     width: 52,

@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Stack } from 'expo-router';
 import { ThemeProvider } from '@/contexts/ThemeContext';
+import { AuthProvider } from '@fastshot/auth';
+import { supabase } from '@/lib/supabase';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import '@/contexts/i18n';
 
@@ -21,11 +23,23 @@ export default function RootLayout() {
   }
 
   return (
-    <ThemeProvider>
-      <Stack screenOptions={{ headerShown: false }}>
-        <Stack.Screen name="index" />
-        <Stack.Screen name="(tabs)" />
-      </Stack>
-    </ThemeProvider>
+    <AuthProvider
+      supabaseClient={supabase}
+      routes={{
+        login: '/(auth)/login',
+        afterLogin: '/(tabs)',
+        protected: ['tabs'],
+        guest: ['auth'],
+      }}
+    >
+      <ThemeProvider>
+        <Stack screenOptions={{ headerShown: false }}>
+          <Stack.Screen name="index" />
+          <Stack.Screen name="(auth)" />
+          <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="auth/callback" />
+        </Stack>
+      </ThemeProvider>
+    </AuthProvider>
   );
 }

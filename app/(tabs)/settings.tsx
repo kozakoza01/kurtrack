@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -8,22 +8,142 @@ import {
   Switch,
   Alert,
   Linking,
+  Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useTranslation } from 'react-i18next';
+import { useAuth } from '@fastshot/auth';
 import * as Haptics from 'expo-haptics';
+import * as LocalAuthentication from 'expo-local-authentication';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants from 'expo-constants';
+import { useCloudSync } from '@/hooks/useCloudSync';
 
 export default function SettingsScreen() {
-  const { colors, toggleTheme, isDark } = useTheme();
+  const { colors, toggleTheme, isDark, colorScheme } = useTheme();
   const { t, i18n } = useTranslation();
+  const { isAuthenticated } = useAuth();
+  const { preferences, savePreferences, isLoading } = useCloudSync();
+
   const [pushNotifications, setPushNotifications] = useState(true);
   const [soundAlerts, setSoundAlerts] = useState(true);
-  const [defaultCurrency, setDefaultCurrency] = useState('EUR');
+  const [biometricEnabled, setBiometricEnabled] = useState(false);
+  const [biometricAvailable, setBiometricAvailable] = useState(false);
+  const [biometricType, setBiometricType] = useState<string>('');
   const [updateFrequency, setUpdateFrequency] = useState('15');
+
+  useEffect(() => {
+    checkBiometricAvailability();
+    loadSettings();
+  }, []);
+
+  useEffect(() => {
+    if (preferences) {
+      setPushNotifications(preferences.push_notifications);
+      setSoundAlerts(preferences.sound_alerts);
+      setBiometricEnabled(preferences.biometric_enabled);
+      setUpdateFrequency(preferences.update_frequency.toString());
+    }
+  }, [preferences]);
+
+  const checkBiometricAvailability = async () => {
+    const compatible = await LocalAuthentication.hasHardwareAsync();
+    const enrolled = await LocalAuthentication.isEnrolledAsync();
+    const available = compatible && enrolled;
+
+    setBiometricAvailable(available);
+
+    if (available) {
+      const types = await LocalAuthentication.supportedAuthenticationTypesAsync();
+      if (types.includes(LocalAuthentication.AuthenticationType.FACIAL_RECOGNITION)) {
+        setBiometricType('Face ID');
+      } else if (types.includes(LocalAuthentication.AuthenticationType.FINGERPRINT)) {
+        setBiometricType('Fingerprint');
+      } else {
+        setBiometricType('Biometric');
+      }
+    }
+  };
+
+  const loadSettings = async () => {
+    try {
+      const stored = await AsyncStorage.multiGet([
+        'biometricEnabled',
+        'pushNotifications',
+        'soundAlerts',
+        'updateFrequency',
+      ]);
+
+      stored.forEach(([key, value]) => {
+        if (value) {
+          switch (key) {
+            case 'biometricEnabled':
+              setBiometricEnabled(value === 'true');
+              break;
+            case 'pushNotifications':
+              setPushNotifications(value === 'true');
+              break;
+            case 'soundAlerts':
+              setSoundAlerts(value === 'true');
+              break;
+            case 'updateFrequency':
+              setUpdateFrequency(value);
+              break;
+          }
+        }
+      });
+    } catch (error) {
+      console.error('Error loading settings:', error);
+    }
+  };
+
+  const handleBiometricToggle = async (value: boolean) => {
+    if (value) {
+      // Authenticate before enabling
+      const result = await LocalAuthentication.authenticateAsync({
+        promptMessage: 'Verify your identity',
+        fallbackLabel: 'Use passcode',
+      });
+
+      if (result.success) {
+        setBiometricEnabled(true);
+        await AsyncStorage.setItem('biometricEnabled', 'true');
+        if (isAuthenticated) {
+          await savePreferences({ biometric_enabled: true });
+        }
+        Alert.alert(
+          'Biometric Enabled',
+          `${biometricType} authentication has been enabled for Kurtrack.`
+        );
+      } else {
+        Alert.alert('Authentication Failed', 'Unable to enable biometric authentication');
+      }
+    } else {
+      setBiometricEnabled(false);
+      await AsyncStorage.setItem('biometricEnabled', 'false');
+      if (isAuthenticated) {
+        await savePreferences({ biometric_enabled: false });
+      }
+    }
+  };
+
+  const handlePushNotificationsToggle = async (value: boolean) => {
+    setPushNotifications(value);
+    await AsyncStorage.setItem('pushNotifications', value.toString());
+    if (isAuthenticated) {
+      await savePreferences({ push_notifications: value });
+    }
+  };
+
+  const handleSoundAlertsToggle = async (value: boolean) => {
+    setSoundAlerts(value);
+    await AsyncStorage.setItem('soundAlerts', value.toString());
+    if (isAuthenticated) {
+      await savePreferences({ sound_alerts: value });
+    }
+  };
 
   const handleToggleTheme = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
@@ -34,30 +154,36 @@ export default function SettingsScreen() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     await i18n.changeLanguage(lang);
     await AsyncStorage.setItem('language', lang);
+    if (isAuthenticated) {
+      await savePreferences({ language: lang });
+    }
+  };
+
+  const handleUpdateFrequencyChange = async (freq: string) => {
+    setUpdateFrequency(freq);
+    await AsyncStorage.setItem('updateFrequency', freq);
+    if (isAuthenticated) {
+      await savePreferences({ update_frequency: parseInt(freq) });
+    }
   };
 
   const handleClearCache = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    Alert.alert(
-      t('clearCache'),
-      t('confirmClearCache'),
-      [
-        { text: t('cancel'), style: 'cancel' },
-        {
-          text: t('ok'),
-          style: 'destructive',
-          onPress: async () => {
-            // Clear specific cache items
-            await AsyncStorage.multiRemove([
-              'recentCalculations',
-              'cachedRates',
-              'cachedRatesTime',
-            ]);
-            Alert.alert(t('success'), t('cacheCleared'));
-          },
+    Alert.alert(t('clearCache'), t('confirmClearCache'), [
+      { text: t('cancel'), style: 'cancel' },
+      {
+        text: t('ok'),
+        style: 'destructive',
+        onPress: async () => {
+          await AsyncStorage.multiRemove([
+            'recentCalculations',
+            'cachedRates',
+            'cachedRatesTime',
+          ]);
+          Alert.alert(t('success'), t('cacheCleared'));
         },
-      ]
-    );
+      },
+    ]);
   };
 
   const handleResetOnboarding = async () => {
@@ -67,9 +193,7 @@ export default function SettingsScreen() {
   };
 
   const SettingSection = ({ title }: { title: string }) => (
-    <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>
-      {title}
-    </Text>
+    <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>{title}</Text>
   );
 
   const SettingRow = ({
@@ -78,12 +202,14 @@ export default function SettingsScreen() {
     value,
     onPress,
     showArrow = true,
+    badge,
   }: {
     icon: keyof typeof Ionicons.glyphMap;
     label: string;
     value?: string;
     onPress?: () => void;
     showArrow?: boolean;
+    badge?: string;
   }) => (
     <TouchableOpacity
       style={[
@@ -98,15 +224,16 @@ export default function SettingsScreen() {
     >
       <View style={styles.settingLeft}>
         <Ionicons name={icon} size={22} color={colors.primary} />
-        <Text style={[styles.settingLabel, { color: colors.text }]}>
-          {label}
-        </Text>
+        <Text style={[styles.settingLabel, { color: colors.text }]}>{label}</Text>
+        {badge && (
+          <View style={[styles.badge, { backgroundColor: colors.accent }]}>
+            <Text style={styles.badgeText}>{badge}</Text>
+          </View>
+        )}
       </View>
       <View style={styles.settingRight}>
         {value && (
-          <Text style={[styles.settingValue, { color: colors.textSecondary }]}>
-            {value}
-          </Text>
+          <Text style={[styles.settingValue, { color: colors.textSecondary }]}>{value}</Text>
         )}
         {showArrow && (
           <Ionicons name="chevron-forward" size={20} color={colors.textSecondary} />
@@ -120,11 +247,13 @@ export default function SettingsScreen() {
     label,
     value,
     onValueChange,
+    disabled = false,
   }: {
     icon: keyof typeof Ionicons.glyphMap;
     label: string;
     value: boolean;
     onValueChange: (value: boolean) => void;
+    disabled?: boolean;
   }) => (
     <View
       style={[
@@ -132,21 +261,23 @@ export default function SettingsScreen() {
         {
           backgroundColor: colors.card,
           borderBottomColor: colors.border,
+          opacity: disabled ? 0.5 : 1,
         },
       ]}
     >
       <View style={styles.settingLeft}>
         <Ionicons name={icon} size={22} color={colors.primary} />
-        <Text style={[styles.settingLabel, { color: colors.text }]}>
-          {label}
-        </Text>
+        <Text style={[styles.settingLabel, { color: colors.text }]}>{label}</Text>
       </View>
       <Switch
         value={value}
         onValueChange={(val) => {
-          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-          onValueChange(val);
+          if (!disabled) {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            onValueChange(val);
+          }
         }}
+        disabled={disabled}
         trackColor={{ false: colors.border, true: colors.primary }}
         thumbColor={value ? colors.accent : colors.textSecondary}
       />
@@ -154,11 +285,17 @@ export default function SettingsScreen() {
   );
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top']}>
+    <SafeAreaView
+      style={[styles.container, { backgroundColor: colors.background }]}
+      edges={['top']}
+    >
       <View style={styles.header}>
-        <Text style={[styles.title, { color: colors.text }]}>
-          {t('settingsTitle')}
-        </Text>
+        <Text style={[styles.title, { color: colors.text }]}>{t('settingsTitle')}</Text>
+        {isAuthenticated && (
+          <View style={[styles.cloudBadge, { backgroundColor: colors.primary + '20' }]}>
+            <Ionicons name="cloud-done" size={14} color={colors.primary} />
+          </View>
+        )}
       </View>
 
       <ScrollView
@@ -166,62 +303,42 @@ export default function SettingsScreen() {
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
       >
+        {/* Security */}
+        <SettingSection title={t('security').toUpperCase()} />
+        {biometricAvailable && (
+          <SettingToggle
+            icon="finger-print"
+            label={`${biometricType} Authentication`}
+            value={biometricEnabled}
+            onValueChange={handleBiometricToggle}
+          />
+        )}
+        {!biometricAvailable && Platform.OS !== 'web' && (
+          <View style={[styles.infoCard, { backgroundColor: colors.card }]}>
+            <Ionicons name="information-circle" size={20} color={colors.textSecondary} />
+            <Text style={[styles.infoText, { color: colors.textSecondary }]}>
+              Biometric authentication is not available on this device
+            </Text>
+          </View>
+        )}
+
         {/* Notifications */}
         <SettingSection title={t('notifications').toUpperCase()} />
         <SettingToggle
           icon="notifications"
           label={t('pushNotifications')}
           value={pushNotifications}
-          onValueChange={setPushNotifications}
+          onValueChange={handlePushNotificationsToggle}
         />
         <SettingToggle
           icon="volume-high"
           label={t('soundAlerts')}
           value={soundAlerts}
-          onValueChange={setSoundAlerts}
+          onValueChange={handleSoundAlertsToggle}
         />
 
-        {/* General */}
-        <SettingSection title={t('general').toUpperCase()} />
-        <SettingRow
-          icon="cash"
-          label={t('defaultCurrency')}
-          value={defaultCurrency}
-          onPress={() => {
-            Alert.alert(
-              t('defaultCurrency'),
-              t('selectDefaultCurrency'),
-              [
-                { text: 'EUR', onPress: () => setDefaultCurrency('EUR') },
-                { text: 'USD', onPress: () => setDefaultCurrency('USD') },
-                { text: 'GBP', onPress: () => setDefaultCurrency('GBP') },
-                { text: t('cancel'), style: 'cancel' },
-              ]
-            );
-          }}
-        />
-        <SettingRow
-          icon="language"
-          label={t('language')}
-          value={i18n.language === 'tr' ? 'Türkçe' : 'English'}
-          onPress={() => {
-            Alert.alert(
-              t('language'),
-              t('selectLanguage'),
-              [
-                {
-                  text: 'Türkçe',
-                  onPress: () => handleLanguageChange('tr'),
-                },
-                {
-                  text: 'English',
-                  onPress: () => handleLanguageChange('en'),
-                },
-                { text: t('cancel'), style: 'cancel' },
-              ]
-            );
-          }}
-        />
+        {/* Appearance */}
+        <SettingSection title={t('appearance').toUpperCase()} />
         <SettingRow
           icon="moon"
           label={t('theme')}
@@ -229,31 +346,44 @@ export default function SettingsScreen() {
           onPress={handleToggleTheme}
         />
 
-        {/* Data */}
-        <SettingSection title={t('data').toUpperCase()} />
+        {/* General */}
+        <SettingSection title={t('general').toUpperCase()} />
+        <SettingRow
+          icon="language"
+          label={t('language')}
+          value={i18n.language === 'tr' ? 'Türkçe' : 'English'}
+          onPress={() => {
+            Alert.alert(t('language'), t('selectLanguage'), [
+              {
+                text: 'Türkçe',
+                onPress: () => handleLanguageChange('tr'),
+              },
+              {
+                text: 'English',
+                onPress: () => handleLanguageChange('en'),
+              },
+              { text: t('cancel'), style: 'cancel' },
+            ]);
+          }}
+        />
         <SettingRow
           icon="time"
           label={t('updateFrequency')}
           value={`${updateFrequency} ${t('minutes')}`}
           onPress={() => {
-            Alert.alert(
-              t('updateFrequency'),
-              t('selectUpdateFrequency'),
-              [
-                { text: '5 min', onPress: () => setUpdateFrequency('5') },
-                { text: '15 min', onPress: () => setUpdateFrequency('15') },
-                { text: '30 min', onPress: () => setUpdateFrequency('30') },
-                { text: '60 min', onPress: () => setUpdateFrequency('60') },
-                { text: t('cancel'), style: 'cancel' },
-              ]
-            );
+            Alert.alert(t('updateFrequency'), t('selectUpdateFrequency'), [
+              { text: '5 min', onPress: () => handleUpdateFrequencyChange('5') },
+              { text: '15 min', onPress: () => handleUpdateFrequencyChange('15') },
+              { text: '30 min', onPress: () => handleUpdateFrequencyChange('30') },
+              { text: '60 min', onPress: () => handleUpdateFrequencyChange('60') },
+              { text: t('cancel'), style: 'cancel' },
+            ]);
           }}
         />
-        <SettingRow
-          icon="trash"
-          label={t('clearCache')}
-          onPress={handleClearCache}
-        />
+
+        {/* Data */}
+        <SettingSection title={t('data').toUpperCase()} />
+        <SettingRow icon="trash" label={t('clearCache')} onPress={handleClearCache} />
 
         {/* About */}
         <SettingSection title={t('about').toUpperCase()} />
@@ -287,17 +417,11 @@ export default function SettingsScreen() {
 
         {/* Debug */}
         <SettingSection title={t('debug').toUpperCase()} />
-        <SettingRow
-          icon="refresh"
-          label={t('resetOnboarding')}
-          onPress={handleResetOnboarding}
-        />
+        <SettingRow icon="refresh" label={t('resetOnboarding')} onPress={handleResetOnboarding} />
 
         {/* App Info */}
         <View style={styles.appInfo}>
-          <Text style={[styles.appInfoText, { color: colors.textSecondary }]}>
-            Kurtrack
-          </Text>
+          <Text style={[styles.appInfoText, { color: colors.textSecondary }]}>Kurtrack</Text>
           <Text style={[styles.appInfoText, { color: colors.textSecondary }]}>
             Currency Exchange Tracker for Northern Cyprus
           </Text>
@@ -315,6 +439,9 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     paddingHorizontal: 20,
     paddingTop: 16,
     paddingBottom: 12,
@@ -322,6 +449,13 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 28,
     fontWeight: 'bold',
+  },
+  cloudBadge: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   scrollView: {
     flex: 1,
@@ -354,6 +488,17 @@ const styles = StyleSheet.create({
   settingLabel: {
     fontSize: 16,
   },
+  badge: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 8,
+    marginLeft: 4,
+  },
+  badgeText: {
+    color: '#FFFFFF',
+    fontSize: 10,
+    fontWeight: '600',
+  },
   settingRight: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -361,6 +506,20 @@ const styles = StyleSheet.create({
   },
   settingValue: {
     fontSize: 15,
+  },
+  infoCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginHorizontal: 20,
+    marginBottom: 8,
+    padding: 12,
+    borderRadius: 12,
+  },
+  infoText: {
+    flex: 1,
+    fontSize: 13,
+    lineHeight: 18,
   },
   appInfo: {
     alignItems: 'center',

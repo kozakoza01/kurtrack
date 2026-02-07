@@ -10,15 +10,18 @@
     "newArchEnabled": true,
     "ios": {
       "supportsTablet": false,
+      "bundleIdentifier": "com.kurtrack.app",
       "infoPlist": {
         "NSLocationWhenInUseUsageDescription": "Kurtrack needs your location to find nearby currency exchange bureaus.",
         "NSLocationAlwaysUsageDescription": "Kurtrack needs your location to find nearby currency exchange bureaus.",
+        "NSFaceIDUsageDescription": "Kurtrack uses Face ID to securely authenticate you.",
         "UIBackgroundModes": [
           "location"
         ]
       }
     },
     "android": {
+      "package": "com.kurtrack.app",
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/adaptive-icon.png",
         "backgroundColor": "#ffffff"
@@ -26,7 +29,26 @@
       "edgeToEdgeEnabled": true,
       "permissions": [
         "ACCESS_FINE_LOCATION",
-        "ACCESS_COARSE_LOCATION"
+        "ACCESS_COARSE_LOCATION",
+        "USE_BIOMETRIC",
+        "USE_FINGERPRINT"
+      ],
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            {
+              "scheme": "fastshot",
+              "host": "auth",
+              "pathPrefix": "/callback"
+            }
+          ],
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ]
+        }
       ]
     },
     "web": {
