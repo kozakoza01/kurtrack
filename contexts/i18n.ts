@@ -99,6 +99,14 @@ const resources = {
       rateUs: 'Rate Us',
       privacyPolicy: 'Privacy Policy',
       minutes: 'minutes',
+      oneMinute: '1 Minute',
+      oneHour: '1 Hour',
+      updateEveryMinute: 'Updates every minute',
+      updateEveryXMinutes: 'Updates every {{count}} minutes',
+      updateEveryHour: 'Updates every hour',
+      selectUpdateFrequencyTitle: 'Update Frequency',
+      selectUpdateFrequencySubtitle: 'Choose how often rates are refreshed',
+      updateFrequencyInfo: 'More frequent updates may consume more battery',
 
       // Auth
       signIn: 'Sign In',
@@ -326,6 +334,14 @@ const resources = {
       rateUs: 'Bizi Değerlendirin',
       privacyPolicy: 'Gizlilik Politikası',
       minutes: 'dakika',
+      oneMinute: '1 Dakika',
+      oneHour: '1 Saat',
+      updateEveryMinute: 'Her dakika güncellenir',
+      updateEveryXMinutes: 'Her {{count}} dakikada güncellenir',
+      updateEveryHour: 'Her saat güncellenir',
+      selectUpdateFrequencyTitle: 'Güncelleme Sıklığı',
+      selectUpdateFrequencySubtitle: 'Kurların ne sıklıkla yenileneceğini seçin',
+      updateFrequencyInfo: 'Daha sık güncellemeler daha fazla pil tüketebilir',
 
       // Auth
       signIn: 'Giriş Yap',

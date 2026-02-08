@@ -21,6 +21,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants from 'expo-constants';
 import { useCloudSync } from '@/hooks/useCloudSync';
 import LanguageSelector from '@/components/LanguageSelector';
+import UpdateFrequencySelector from '@/components/UpdateFrequencySelector';
 
 export default function SettingsScreen() {
   const { colors, toggleTheme, isDark } = useTheme();
@@ -35,6 +36,7 @@ export default function SettingsScreen() {
   const [biometricType, setBiometricType] = useState<string>('');
   const [updateFrequency, setUpdateFrequency] = useState('15');
   const [languageSelectorVisible, setLanguageSelectorVisible] = useState(false);
+  const [frequencySelectorVisible, setFrequencySelectorVisible] = useState(false);
 
   useEffect(() => {
     checkBiometricAvailability();
@@ -162,10 +164,22 @@ export default function SettingsScreen() {
   };
 
   const handleUpdateFrequencyChange = async (freq: string) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setUpdateFrequency(freq);
     await AsyncStorage.setItem('updateFrequency', freq);
     if (isAuthenticated) {
       await savePreferences({ update_frequency: parseInt(freq) });
+    }
+  };
+
+  const getFrequencyDisplayText = () => {
+    const num = parseInt(updateFrequency);
+    if (num === 1) {
+      return t('oneMinute');
+    } else if (num === 60) {
+      return t('oneHour');
+    } else {
+      return `${num} ${t('minutes')}`;
     }
   };
 
@@ -362,15 +376,10 @@ export default function SettingsScreen() {
         <SettingRow
           icon="time"
           label={t('updateFrequency')}
-          value={`${updateFrequency} ${t('minutes')}`}
+          value={getFrequencyDisplayText()}
           onPress={() => {
-            Alert.alert(t('updateFrequency'), t('selectUpdateFrequency'), [
-              { text: '5 min', onPress: () => handleUpdateFrequencyChange('5') },
-              { text: '15 min', onPress: () => handleUpdateFrequencyChange('15') },
-              { text: '30 min', onPress: () => handleUpdateFrequencyChange('30') },
-              { text: '60 min', onPress: () => handleUpdateFrequencyChange('60') },
-              { text: t('cancel'), style: 'cancel' },
-            ]);
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            setFrequencySelectorVisible(true);
           }}
         />
 
@@ -430,6 +439,14 @@ export default function SettingsScreen() {
         currentLanguage={i18n.language}
         onSelectLanguage={handleLanguageChange}
         onClose={() => setLanguageSelectorVisible(false)}
+      />
+
+      {/* Update Frequency Selector Modal */}
+      <UpdateFrequencySelector
+        visible={frequencySelectorVisible}
+        currentFrequency={updateFrequency}
+        onSelectFrequency={handleUpdateFrequencyChange}
+        onClose={() => setFrequencySelectorVisible(false)}
       />
     </SafeAreaView>
   );
