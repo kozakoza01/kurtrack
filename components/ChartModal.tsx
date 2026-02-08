@@ -22,6 +22,7 @@ import { webSafeAnimatedStyle } from '@/utils/webSafeAnimatedStyle';
 import { LineChart } from 'react-native-chart-kit';
 import { Currency } from '@/types';
 import { generateChartData } from '@/utils/mockData';
+import AICurrencyAnalysis from './AICurrencyAnalysis';
 
 const { width } = Dimensions.get('window');
 
@@ -29,9 +30,19 @@ interface ChartModalProps {
   visible: boolean;
   currency: Currency;
   onClose: () => void;
+  currentBuy?: number;
+  currentSell?: number;
+  currentChange?: number;
 }
 
-export default function ChartModal({ visible, currency, onClose }: ChartModalProps) {
+export default function ChartModal({
+  visible,
+  currency,
+  onClose,
+  currentBuy = 0,
+  currentSell = 0,
+  currentChange = 0,
+}: ChartModalProps) {
   const { colors } = useTheme();
   const { t } = useTranslation();
 
@@ -170,6 +181,15 @@ export default function ChartModal({ visible, currency, onClose }: ChartModalPro
                 </Text>
               </View>
             </View>
+
+            {/* AI Currency Analysis */}
+            <AICurrencyAnalysis
+              currency={currency}
+              buy={currentBuy}
+              sell={currentSell}
+              change={currentChange}
+              chartData={chartData}
+            />
           </ScrollView>
         </Animated.View>
       </View>

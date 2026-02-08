@@ -219,6 +219,16 @@ const resources = {
       noDataAvailable: 'No data available',
       noResultsFound: 'No results found',
       tryDifferentSearch: 'Try a different search term',
+
+      // AI Features
+      aiDailyMarketSummary: 'Daily Market Summary',
+      poweredByNewellAI: 'Powered by Newell AI',
+      analyzingMarket: 'Analyzing market conditions...',
+      aiAnalysisError: 'Unable to generate analysis. Please try again.',
+      aiDisclaimer: 'This information is analyzed by Newell AI and does not constitute investment advice.',
+      aiSmartAnalysis: 'AI Smart Analysis',
+      analyzingCurrency: 'Analyzing currency...',
+      aiInsights: 'AI Insights',
     },
   },
   tr: {
@@ -437,6 +447,16 @@ const resources = {
       noDataAvailable: 'Veri mevcut değil',
       noResultsFound: 'Sonuç bulunamadı',
       tryDifferentSearch: 'Farklı bir arama terimi deneyin',
+
+      // AI Features
+      aiDailyMarketSummary: 'Günlük Piyasa Özeti',
+      poweredByNewellAI: 'Newell AI Destekli',
+      analyzingMarket: 'Piyasa koşulları analiz ediliyor...',
+      aiAnalysisError: 'Analiz oluşturulamadı. Lütfen tekrar deneyin.',
+      aiDisclaimer: 'Bu bilgiler Newell AI tarafından analiz edilmiştir ve yatırım tavsiyesi niteliği taşımamaktadır.',
+      aiSmartAnalysis: 'AI Akıllı Analiz',
+      analyzingCurrency: 'Kur analiz ediliyor...',
+      aiInsights: 'AI Görüşleri',
     },
   },
 };

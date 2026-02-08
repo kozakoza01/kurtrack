@@ -26,6 +26,7 @@ import CurrencyCard from '@/components/CurrencyCard';
 import ChartModal from '@/components/ChartModal';
 import InfoTooltip from '@/components/InfoTooltip';
 import WatchlistManager from '@/components/WatchlistManager';
+import AIInsightPanel from '@/components/AIInsightPanel';
 import { ExchangeRate, Currency } from '@/types';
 import { mockExchangeRates } from '@/utils/mockData';
 import { formatTime } from '@/utils/formatters';
@@ -167,6 +168,10 @@ export default function HomeScreen() {
     setChartModalVisible(true);
   };
 
+  const getSelectedRate = () => {
+    return rates.find((r) => r.currency === selectedCurrency);
+  };
+
   const handleInfoPress = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setInfoTooltipVisible(true);
@@ -227,6 +232,15 @@ export default function HomeScreen() {
           />
         }
       >
+        {/* AI Insight Panel */}
+        <AIInsightPanel
+          rates={rates.map((r) => ({
+            currency: r.currency,
+            change: r.change,
+            buy: r.buy,
+          }))}
+        />
+
         {watchlistOrder
           .map((currency) => rates.find((r) => r.currency === currency))
           .filter((rate): rate is ExchangeRate => rate !== undefined)
@@ -245,6 +259,9 @@ export default function HomeScreen() {
           visible={chartModalVisible}
           currency={selectedCurrency}
           onClose={() => setChartModalVisible(false)}
+          currentBuy={getSelectedRate()?.buy}
+          currentSell={getSelectedRate()?.sell}
+          currentChange={getSelectedRate()?.change}
         />
       )}
 
@@ -321,7 +338,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   content: {
-    padding: 24,
+    paddingTop: 20,
     paddingBottom: 40,
   },
   offlineBanner: {

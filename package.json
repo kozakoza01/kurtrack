@@ -8,6 +8,7 @@
   "dependencies": {
     "@expo/cli": "^54.0.10",
     "@expo/vector-icons": "^15.0.2",
+    "@fastshot/ai": "^1.0.5",
     "@fastshot/auth": "^1.1.0",
     "@gorhom/bottom-sheet": "^5.2.8",
     "@radix-ui/react-dialog": "^1.1.15",
