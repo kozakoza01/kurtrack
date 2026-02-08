@@ -20,6 +20,7 @@ import * as LocalAuthentication from 'expo-local-authentication';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants from 'expo-constants';
 import { useCloudSync } from '@/hooks/useCloudSync';
+import LanguageSelector from '@/components/LanguageSelector';
 
 export default function SettingsScreen() {
   const { colors, toggleTheme, isDark } = useTheme();
@@ -33,6 +34,7 @@ export default function SettingsScreen() {
   const [biometricAvailable, setBiometricAvailable] = useState(false);
   const [biometricType, setBiometricType] = useState<string>('');
   const [updateFrequency, setUpdateFrequency] = useState('15');
+  const [languageSelectorVisible, setLanguageSelectorVisible] = useState(false);
 
   useEffect(() => {
     checkBiometricAvailability();
@@ -60,9 +62,9 @@ export default function SettingsScreen() {
       if (types.includes(LocalAuthentication.AuthenticationType.FACIAL_RECOGNITION)) {
         setBiometricType('Face ID');
       } else if (types.includes(LocalAuthentication.AuthenticationType.FINGERPRINT)) {
-        setBiometricType('Fingerprint');
+        setBiometricType(i18n.language === 'tr' ? 'Parmak İzi' : 'Fingerprint');
       } else {
-        setBiometricType('Biometric');
+        setBiometricType(i18n.language === 'tr' ? 'Biyometrik' : 'Biometric');
       }
     }
   };
@@ -103,8 +105,8 @@ export default function SettingsScreen() {
     if (value) {
       // Authenticate before enabling
       const result = await LocalAuthentication.authenticateAsync({
-        promptMessage: 'Verify your identity',
-        fallbackLabel: 'Use passcode',
+        promptMessage: t('verifyIdentity'),
+        fallbackLabel: t('usePasscode'),
       });
 
       if (result.success) {
@@ -114,11 +116,11 @@ export default function SettingsScreen() {
           await savePreferences({ biometric_enabled: true });
         }
         Alert.alert(
-          'Biometric Enabled',
-          `${biometricType} authentication has been enabled for Kurtrack.`
+          t('biometricEnabled'),
+          `${biometricType} ${t('biometricEnabledMessage')}`
         );
       } else {
-        Alert.alert('Authentication Failed', 'Unable to enable biometric authentication');
+        Alert.alert(t('authenticationFailed'), t('unableToEnableBiometric'));
       }
     } else {
       setBiometricEnabled(false);
@@ -317,7 +319,7 @@ export default function SettingsScreen() {
           <View style={[styles.infoCard, { backgroundColor: colors.card }]}>
             <Ionicons name="information-circle" size={20} color={colors.textSecondary} />
             <Text style={[styles.infoText, { color: colors.textSecondary }]}>
-              Biometric authentication is not available on this device
+              {t('biometricNotAvailable')}
             </Text>
           </View>
         )}
@@ -346,24 +348,15 @@ export default function SettingsScreen() {
           onPress={handleToggleTheme}
         />
 
-        {/* General */}
-        <SettingSection title={t('general').toUpperCase()} />
+        {/* Preferences */}
+        <SettingSection title={t('preferences').toUpperCase()} />
         <SettingRow
           icon="language"
           label={t('language')}
-          value={i18n.language === 'tr' ? 'Türkçe' : 'English'}
+          value={i18n.language === 'tr' ? '🇹🇷 Türkçe' : '🇬🇧 English'}
           onPress={() => {
-            Alert.alert(t('language'), t('selectLanguage'), [
-              {
-                text: 'Türkçe',
-                onPress: () => handleLanguageChange('tr'),
-              },
-              {
-                text: 'English',
-                onPress: () => handleLanguageChange('en'),
-              },
-              { text: t('cancel'), style: 'cancel' },
-            ]);
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            setLanguageSelectorVisible(true);
           }}
         />
         <SettingRow
@@ -430,6 +423,14 @@ export default function SettingsScreen() {
           </Text>
         </View>
       </ScrollView>
+
+      {/* Language Selector Modal */}
+      <LanguageSelector
+        visible={languageSelectorVisible}
+        currentLanguage={i18n.language}
+        onSelectLanguage={handleLanguageChange}
+        onClose={() => setLanguageSelectorVisible(false)}
+      />
     </SafeAreaView>
   );
 }

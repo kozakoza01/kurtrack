@@ -18,11 +18,13 @@ import { useAuth } from '@fastshot/auth';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { useTheme } from '@/contexts/ThemeContext';
+import { useTranslation } from 'react-i18next';
 import { supabase } from '@/lib/supabase';
 
 export default function SignUpScreen() {
   const router = useRouter();
   const { colors } = useTheme();
+  const { t } = useTranslation();
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -31,12 +33,12 @@ export default function SignUpScreen() {
 
   const handleSignUp = async () => {
     if (!fullName || !email || !password) {
-      Alert.alert('Error', 'Please fill all fields');
+      Alert.alert(t('error'), t('fillAllFields'));
       return;
     }
 
     if (password.length < 6) {
-      Alert.alert('Error', 'Password must be at least 6 characters');
+      Alert.alert(t('error'), t('passwordMinLength'));
       return;
     }
 
@@ -60,24 +62,24 @@ export default function SignUpScreen() {
             primary_currency: 'EUR',
           });
 
-          // Create default preferences
+          // Create default preferences with device language
           await supabase.from('user_preferences').insert({
             user_id: user.id,
             theme: 'system',
-            language: 'en',
+            language: t('language') === 'Dil' ? 'tr' : 'en',
           });
         }
       }
 
       if (result?.emailConfirmationRequired) {
         Alert.alert(
-          'Verify Your Email',
-          `We've sent a verification link to ${result.email}. Please check your inbox.`,
-          [{ text: 'OK' }]
+          t('verifyYourEmail'),
+          `${t('verificationLinkSent')} ${result.email}. ${t('checkInbox')}`,
+          [{ text: t('ok') }]
         );
       }
     } catch (error: any) {
-      Alert.alert('Sign Up Failed', error.message || 'Please try again');
+      Alert.alert(t('signUpFailed'), error.message || t('pleaseCheckCredentials'));
     }
   };
 
@@ -88,13 +90,13 @@ export default function SignUpScreen() {
           <View style={[styles.successIcon, { backgroundColor: colors.primary + '20' }]}>
             <Ionicons name="checkmark-circle" size={64} color={colors.primary} />
           </View>
-          <Text style={[styles.successTitle, { color: colors.text }]}>Check Your Email</Text>
+          <Text style={[styles.successTitle, { color: colors.text }]}>{t('checkYourEmail')}</Text>
           <Text style={[styles.successMessage, { color: colors.textSecondary }]}>
-            We&apos;ve sent a verification link to your email address. Please verify your account to continue.
+            {t('verificationEmailSent')}
           </Text>
           <Link href="/(auth)/login" asChild>
             <TouchableOpacity style={[styles.successButton, { backgroundColor: colors.primary }]}>
-              <Text style={styles.successButtonText}>Go to Sign In</Text>
+              <Text style={styles.successButtonText}>{t('goToSignIn')}</Text>
             </TouchableOpacity>
           </Link>
         </View>
@@ -125,9 +127,9 @@ export default function SignUpScreen() {
           </TouchableOpacity>
 
           <View style={styles.header}>
-            <Text style={[styles.title, { color: colors.text }]}>Create Account</Text>
+            <Text style={[styles.title, { color: colors.text }]}>{t('createAccount')}</Text>
             <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-              Join Kurtrack to sync your data across devices
+              {t('joinKurtrack')}
             </Text>
           </View>
 
@@ -137,7 +139,7 @@ export default function SignUpScreen() {
               <Ionicons name="person-outline" size={20} color={colors.textSecondary} />
               <TextInput
                 style={[styles.input, { color: colors.text }]}
-                placeholder="Full Name"
+                placeholder={t('fullName')}
                 placeholderTextColor={colors.textSecondary}
                 value={fullName}
                 onChangeText={setFullName}
@@ -149,7 +151,7 @@ export default function SignUpScreen() {
               <Ionicons name="mail-outline" size={20} color={colors.textSecondary} />
               <TextInput
                 style={[styles.input, { color: colors.text }]}
-                placeholder="Email"
+                placeholder={t('email')}
                 placeholderTextColor={colors.textSecondary}
                 value={email}
                 onChangeText={setEmail}
@@ -163,7 +165,7 @@ export default function SignUpScreen() {
               <Ionicons name="lock-closed-outline" size={20} color={colors.textSecondary} />
               <TextInput
                 style={[styles.input, { color: colors.text }]}
-                placeholder="Password (min. 6 characters)"
+                placeholder={t('passwordMinChars')}
                 placeholderTextColor={colors.textSecondary}
                 value={password}
                 onChangeText={setPassword}
@@ -197,7 +199,7 @@ export default function SignUpScreen() {
                   <ActivityIndicator color="#FFFFFF" />
                 ) : (
                   <>
-                    <Text style={styles.signupButtonText}>Create Account</Text>
+                    <Text style={styles.signupButtonText}>{t('createAccount')}</Text>
                     <Ionicons name="arrow-forward" size={20} color="#FFFFFF" />
                   </>
                 )}
@@ -208,20 +210,20 @@ export default function SignUpScreen() {
           {/* Sign In Link */}
           <View style={styles.signinContainer}>
             <Text style={[styles.signinText, { color: colors.textSecondary }]}>
-              Already have an account?{' '}
+              {t('alreadyHaveAccount')}{' '}
             </Text>
             <Link href="/(auth)/login" asChild>
               <TouchableOpacity>
-                <Text style={[styles.signinLink, { color: colors.primary }]}>Sign In</Text>
+                <Text style={[styles.signinLink, { color: colors.primary }]}>{t('signIn')}</Text>
               </TouchableOpacity>
             </Link>
           </View>
 
           {/* Terms */}
           <Text style={[styles.terms, { color: colors.textSecondary }]}>
-            By creating an account, you agree to our{'\n'}
-            <Text style={{ color: colors.primary }}>Terms of Service</Text> and{' '}
-            <Text style={{ color: colors.primary }}>Privacy Policy</Text>
+            {t('byCreatingAccount')}{'\n'}
+            <Text style={{ color: colors.primary }}>{t('termsOfService')}</Text> {t('and')}{' '}
+            <Text style={{ color: colors.primary }}>{t('privacyPolicy')}</Text>
           </Text>
         </ScrollView>
       </KeyboardAvoidingView>

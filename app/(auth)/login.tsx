@@ -18,9 +18,11 @@ import { useAuth } from '@fastshot/auth';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { useTheme } from '@/contexts/ThemeContext';
+import { useTranslation } from 'react-i18next';
 
 export default function LoginScreen() {
   const { colors } = useTheme();
+  const { t } = useTranslation();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -29,7 +31,7 @@ export default function LoginScreen() {
 
   const handleEmailLogin = async () => {
     if (!email || !password) {
-      Alert.alert('Error', 'Please enter email and password');
+      Alert.alert(t('error'), t('enterEmailAndPassword'));
       return;
     }
 
@@ -39,7 +41,7 @@ export default function LoginScreen() {
       await signInWithEmail(email, password);
       // Auth provider will handle redirect
     } catch (error: any) {
-      Alert.alert('Login Failed', error.message || 'Please check your credentials');
+      Alert.alert(t('loginFailed'), error.message || t('pleaseCheckCredentials'));
     }
   };
 
@@ -48,7 +50,7 @@ export default function LoginScreen() {
     try {
       await signInWithGoogle();
     } catch (error: any) {
-      Alert.alert('Sign In Failed', error.message);
+      Alert.alert(t('signInFailed'), error.message);
     }
   };
 
@@ -57,7 +59,7 @@ export default function LoginScreen() {
     try {
       await signInWithApple();
     } catch (error: any) {
-      Alert.alert('Sign In Failed', error.message);
+      Alert.alert(t('signInFailed'), error.message);
     }
   };
 
@@ -79,7 +81,7 @@ export default function LoginScreen() {
             </View>
             <Text style={[styles.title, { color: colors.text }]}>Kurtrack</Text>
             <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-              Track exchange rates with precision
+              {t('trackExchangeRatesPrecision')}
             </Text>
           </View>
 
@@ -93,7 +95,7 @@ export default function LoginScreen() {
               >
                 <Ionicons name="logo-google" size={24} color="#DB4437" />
                 <Text style={[styles.socialButtonText, { color: colors.text }]}>
-                  Continue with Google
+                  {t('continueWithGoogle')}
                 </Text>
               </TouchableOpacity>
 
@@ -105,7 +107,7 @@ export default function LoginScreen() {
                 >
                   <Ionicons name="logo-apple" size={24} color={colors.text} />
                   <Text style={[styles.socialButtonText, { color: colors.text }]}>
-                    Continue with Apple
+                    {t('continueWithApple')}
                   </Text>
                 </TouchableOpacity>
               )}
@@ -113,7 +115,7 @@ export default function LoginScreen() {
               {/* Divider */}
               <View style={styles.dividerContainer}>
                 <View style={[styles.divider, { backgroundColor: colors.border }]} />
-                <Text style={[styles.dividerText, { color: colors.textSecondary }]}>or</Text>
+                <Text style={[styles.dividerText, { color: colors.textSecondary }]}>{t('or')}</Text>
                 <View style={[styles.divider, { backgroundColor: colors.border }]} />
               </View>
 
@@ -126,7 +128,7 @@ export default function LoginScreen() {
                 }}
               >
                 <Ionicons name="mail" size={20} color="#FFFFFF" />
-                <Text style={styles.emailToggleText}>Continue with Email</Text>
+                <Text style={styles.emailToggleText}>{t('continueWithEmail')}</Text>
               </TouchableOpacity>
             </View>
           )}
@@ -138,7 +140,7 @@ export default function LoginScreen() {
                 <Ionicons name="mail-outline" size={20} color={colors.textSecondary} />
                 <TextInput
                   style={[styles.input, { color: colors.text }]}
-                  placeholder="Email"
+                  placeholder={t('email')}
                   placeholderTextColor={colors.textSecondary}
                   value={email}
                   onChangeText={setEmail}
@@ -152,7 +154,7 @@ export default function LoginScreen() {
                 <Ionicons name="lock-closed-outline" size={20} color={colors.textSecondary} />
                 <TextInput
                   style={[styles.input, { color: colors.text }]}
-                  placeholder="Password"
+                  placeholder={t('password')}
                   placeholderTextColor={colors.textSecondary}
                   value={password}
                   onChangeText={setPassword}
@@ -174,7 +176,7 @@ export default function LoginScreen() {
               <Link href="/(auth)/forgot-password" asChild>
                 <TouchableOpacity style={styles.forgotButton}>
                   <Text style={[styles.forgotText, { color: colors.primary }]}>
-                    Forgot password?
+                    {t('forgotPassword')}
                   </Text>
                 </TouchableOpacity>
               </Link>
@@ -194,7 +196,7 @@ export default function LoginScreen() {
                     <ActivityIndicator color="#FFFFFF" />
                   ) : (
                     <>
-                      <Text style={styles.loginButtonText}>Sign In</Text>
+                      <Text style={styles.loginButtonText}>{t('signIn')}</Text>
                       <Ionicons name="arrow-forward" size={20} color="#FFFFFF" />
                     </>
                   )}
@@ -209,7 +211,7 @@ export default function LoginScreen() {
                 }}
               >
                 <Text style={[styles.backText, { color: colors.textSecondary }]}>
-                  Back to options
+                  {t('backToOptions')}
                 </Text>
               </TouchableOpacity>
             </View>
@@ -218,20 +220,20 @@ export default function LoginScreen() {
           {/* Sign Up Link */}
           <View style={styles.signupContainer}>
             <Text style={[styles.signupText, { color: colors.textSecondary }]}>
-              Don&apos;t have an account?{' '}
+              {t('dontHaveAccount')}{' '}
             </Text>
             <Link href="/(auth)/signup" asChild>
               <TouchableOpacity>
-                <Text style={[styles.signupLink, { color: colors.accent }]}>Sign Up</Text>
+                <Text style={[styles.signupLink, { color: colors.accent }]}>{t('signUp')}</Text>
               </TouchableOpacity>
             </Link>
           </View>
 
           {/* Terms */}
           <Text style={[styles.terms, { color: colors.textSecondary }]}>
-            By continuing, you agree to our{'\n'}
-            <Text style={{ color: colors.primary }}>Terms of Service</Text> and{' '}
-            <Text style={{ color: colors.primary }}>Privacy Policy</Text>
+            {t('byContinuing')}{'\n'}
+            <Text style={{ color: colors.primary }}>{t('termsOfService')}</Text> {t('and')}{' '}
+            <Text style={{ color: colors.primary }}>{t('privacyPolicy')}</Text>
           </Text>
         </ScrollView>
       </KeyboardAvoidingView>

@@ -17,16 +17,18 @@ import { useAuth } from '@fastshot/auth';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { useTheme } from '@/contexts/ThemeContext';
+import { useTranslation } from 'react-i18next';
 
 export default function ForgotPasswordScreen() {
   const router = useRouter();
   const { colors } = useTheme();
+  const { t } = useTranslation();
   const [email, setEmail] = useState('');
   const { resetPassword, isLoading, pendingPasswordReset } = useAuth();
 
   const handleReset = async () => {
     if (!email) {
-      Alert.alert('Error', 'Please enter your email');
+      Alert.alert(t('error'), t('enterYourEmail'));
       return;
     }
 
@@ -35,7 +37,7 @@ export default function ForgotPasswordScreen() {
     try {
       await resetPassword(email);
     } catch (error: any) {
-      Alert.alert('Reset Failed', error.message);
+      Alert.alert(t('resetFailed'), error.message);
     }
   };
 
@@ -46,13 +48,13 @@ export default function ForgotPasswordScreen() {
           <View style={[styles.successIcon, { backgroundColor: colors.primary + '20' }]}>
             <Ionicons name="mail" size={64} color={colors.primary} />
           </View>
-          <Text style={[styles.successTitle, { color: colors.text }]}>Check Your Email</Text>
+          <Text style={[styles.successTitle, { color: colors.text }]}>{t('checkYourEmail')}</Text>
           <Text style={[styles.successMessage, { color: colors.textSecondary }]}>
-            We&apos;ve sent password reset instructions to your email address.
+            {t('resetInstructionsSent')}
           </Text>
           <Link href="/(auth)/login" asChild>
             <TouchableOpacity style={[styles.successButton, { backgroundColor: colors.primary }]}>
-              <Text style={styles.successButtonText}>Back to Sign In</Text>
+              <Text style={styles.successButtonText}>{t('backToSignIn')}</Text>
             </TouchableOpacity>
           </Link>
         </View>
@@ -82,9 +84,9 @@ export default function ForgotPasswordScreen() {
             <View style={[styles.iconContainer, { backgroundColor: colors.primary + '20' }]}>
               <Ionicons name="lock-closed" size={32} color={colors.primary} />
             </View>
-            <Text style={[styles.title, { color: colors.text }]}>Reset Password</Text>
+            <Text style={[styles.title, { color: colors.text }]}>{t('resetPassword')}</Text>
             <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-              Enter your email and we&apos;ll send you instructions to reset your password
+              {t('resetPasswordInstructions')}
             </Text>
           </View>
 
@@ -94,7 +96,7 @@ export default function ForgotPasswordScreen() {
               <Ionicons name="mail-outline" size={20} color={colors.textSecondary} />
               <TextInput
                 style={[styles.input, { color: colors.text }]}
-                placeholder="Email"
+                placeholder={t('email')}
                 placeholderTextColor={colors.textSecondary}
                 value={email}
                 onChangeText={setEmail}
@@ -118,7 +120,7 @@ export default function ForgotPasswordScreen() {
                 {isLoading ? (
                   <ActivityIndicator color="#FFFFFF" />
                 ) : (
-                  <Text style={styles.resetButtonText}>Send Reset Link</Text>
+                  <Text style={styles.resetButtonText}>{t('sendResetLink')}</Text>
                 )}
               </LinearGradient>
             </TouchableOpacity>
@@ -127,11 +129,11 @@ export default function ForgotPasswordScreen() {
           {/* Back to Login */}
           <View style={styles.loginContainer}>
             <Text style={[styles.loginText, { color: colors.textSecondary }]}>
-              Remember your password?{' '}
+              {t('rememberPassword')}{' '}
             </Text>
             <Link href="/(auth)/login" asChild>
               <TouchableOpacity>
-                <Text style={[styles.loginLink, { color: colors.primary }]}>Sign In</Text>
+                <Text style={[styles.loginLink, { color: colors.primary }]}>{t('signIn')}</Text>
               </TouchableOpacity>
             </Link>
           </View>

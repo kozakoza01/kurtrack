@@ -99,13 +99,13 @@ export default function ProfileScreen() {
       });
 
       setIsEditing(false);
-      Alert.alert(t('success'), 'Profile updated successfully');
+      Alert.alert(t('success'), t('profileUpdated'));
     } catch (error) {
       console.error('Error saving profile:', error);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       Alert.alert(
         t('error'),
-        'Unable to save your profile changes. Please try again.',
+        t('unableToSaveProfile'),
         [{ text: t('ok'), style: 'default' }]
       );
     } finally {
@@ -116,12 +116,12 @@ export default function ProfileScreen() {
   const handleSignOut = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     Alert.alert(
-      'Sign Out',
-      'Are you sure you want to sign out?',
+      t('signOut'),
+      t('signOutConfirm'),
       [
-        { text: 'Cancel', style: 'cancel' },
+        { text: t('cancel'), style: 'cancel' },
         {
-          text: 'Sign Out',
+          text: t('signOut'),
           style: 'destructive',
           onPress: async () => {
             await signOut();
@@ -143,11 +143,10 @@ export default function ProfileScreen() {
             <Ionicons name="person" size={48} color={colors.primary} />
           </View>
           <Text style={[styles.notAuthTitle, { color: colors.text }]}>
-            Sign in to sync your data
+            {t('signInToSync')}
           </Text>
           <Text style={[styles.notAuthDesc, { color: colors.textSecondary }]}>
-            Create an account to access your currency alarms, preferences, and history across all
-            devices
+            {t('signInToSyncDesc')}
           </Text>
           <TouchableOpacity
             style={styles.signInButton}
@@ -159,7 +158,7 @@ export default function ProfileScreen() {
               end={{ x: 1, y: 0 }}
               style={styles.gradientButton}
             >
-              <Text style={styles.signInButtonText}>Sign In</Text>
+              <Text style={styles.signInButtonText}>{t('signIn')}</Text>
               <Ionicons name="arrow-forward" size={20} color="#FFFFFF" />
             </LinearGradient>
           </TouchableOpacity>
@@ -168,7 +167,7 @@ export default function ProfileScreen() {
             onPress={() => router.push('/(auth)/signup')}
           >
             <Text style={[styles.createButtonText, { color: colors.text }]}>
-              Create Account
+              {t('createAccount')}
             </Text>
           </TouchableOpacity>
         </View>
@@ -182,7 +181,7 @@ export default function ProfileScreen() {
       edges={['top']}
     >
       <View style={styles.header}>
-        <Text style={[styles.title, { color: colors.text }]}>Profile</Text>
+        <Text style={[styles.title, { color: colors.text }]}>{t('profileTitle')}</Text>
         {!isEditing && (
           <TouchableOpacity
             onPress={() => {
@@ -223,7 +222,7 @@ export default function ProfileScreen() {
                   style={[styles.avatarEdit, { backgroundColor: colors.accent }]}
                   onPress={() => {
                     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                    Alert.alert('Upload Photo', 'Photo upload feature coming soon!');
+                    Alert.alert(t('uploadPhoto'), t('uploadPhotoComingSoon'));
                   }}
                 >
                   <Ionicons name="camera" size={16} color="#FFFFFF" />
@@ -243,13 +242,13 @@ export default function ProfileScreen() {
                     ]}
                     value={fullName}
                     onChangeText={setFullName}
-                    placeholder="Full Name"
+                    placeholder={t('fullName')}
                     placeholderTextColor={colors.textSecondary}
                   />
 
                   <View style={styles.currencySelector}>
                     <Text style={[styles.label, { color: colors.textSecondary }]}>
-                      Primary Currency
+                      {t('primaryCurrency')}
                     </Text>
                     <View style={styles.currencyButtons}>
                       {['EUR', 'USD', 'GBP'].map((curr) => (
@@ -294,7 +293,7 @@ export default function ProfileScreen() {
                       }}
                     >
                       <Text style={[styles.cancelButtonText, { color: colors.text }]}>
-                        Cancel
+                        {t('cancel')}
                       </Text>
                     </TouchableOpacity>
                     <TouchableOpacity
@@ -311,7 +310,7 @@ export default function ProfileScreen() {
                         {isSaving ? (
                           <ActivityIndicator color="#FFFFFF" />
                         ) : (
-                          <Text style={styles.saveButtonText}>Save</Text>
+                          <Text style={styles.saveButtonText}>{t('save')}</Text>
                         )}
                       </LinearGradient>
                     </TouchableOpacity>
@@ -344,14 +343,14 @@ export default function ProfileScreen() {
               <Ionicons name="notifications" size={24} color={colors.primary} />
               <Text style={[styles.statValue, { color: colors.text }]}>0</Text>
               <Text style={[styles.statLabel, { color: colors.textSecondary }]}>
-                Active Alarms
+                {t('activeAlarms')}
               </Text>
             </View>
             <View style={[styles.statCard, { backgroundColor: colors.card }]}>
               <Ionicons name="calculator" size={24} color={colors.accent} />
               <Text style={[styles.statValue, { color: colors.text }]}>0</Text>
               <Text style={[styles.statLabel, { color: colors.textSecondary }]}>
-                Calculations
+                {t('calculations')}
               </Text>
             </View>
           </View>
@@ -364,7 +363,7 @@ export default function ProfileScreen() {
             onPress={handleSignOut}
           >
             <Ionicons name="log-out-outline" size={20} color="#FFFFFF" />
-            <Text style={styles.signOutText}>Sign Out</Text>
+            <Text style={styles.signOutText}>{t('signOut')}</Text>
           </TouchableOpacity>
         )}
       </ScrollView>
