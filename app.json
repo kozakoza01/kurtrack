@@ -3,6 +3,7 @@
     "name": "Kurtrack",
     "slug": "kurtrack",
     "owner": "kurtrack",
+    "projectId": "8e6c8c6b-db98-4a80-8f46-e31ab7c7c925",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
@@ -12,6 +13,7 @@
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.kurtrack.app",
+      "buildNumber": "1",
       "infoPlist": {
         "NSLocationWhenInUseUsageDescription": "Kurtrack needs your location to find nearby currency exchange bureaus.",
         "NSLocationAlwaysUsageDescription": "Kurtrack needs your location to find nearby currency exchange bureaus.",
@@ -23,6 +25,7 @@
     },
     "android": {
       "package": "com.kurtrack.app",
+      "versionCode": 1,
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/adaptive-icon.png",
         "backgroundColor": "#ffffff"

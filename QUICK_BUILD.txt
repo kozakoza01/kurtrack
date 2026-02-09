@@ -1,0 +1,40 @@
+╔══════════════════════════════════════════════════════════════╗
+║                 KURTRACK - QUICK BUILD GUIDE                 ║
+╚══════════════════════════════════════════════════════════════╝
+
+📱 READY TO BUILD! Just run these commands:
+
+1️⃣  LOGIN TO EXPO (use "kurtrack" account)
+   $ eas login
+
+2️⃣  BUILD BOTH PLATFORMS
+   $ eas build --platform all --profile preview
+
+   OR build separately:
+
+   🤖 Android APK only:
+   $ eas build --platform android --profile preview
+
+   🍎 iOS IPA only:
+   $ eas build --platform ios --profile preview
+
+3️⃣  DOWNLOAD YOUR FILES
+   • Check terminal for build URL
+   • Or visit: https://expo.dev/accounts/kurtrack/projects/kurtrack/builds
+   • Download APK/IPA when build completes (~10-20 mins)
+
+4️⃣  INSTALL & TEST
+   📱 Android: Open APK file and install
+   📱 iOS: Use TestFlight (run: eas submit --platform ios)
+
+═══════════════════════════════════════════════════════════════
+
+✅ PROJECT STATUS: PRODUCTION READY
+✅ All assets configured
+✅ App metadata finalized
+✅ Code quality verified
+✅ EAS config optimized for APK/IPA generation
+
+═══════════════════════════════════════════════════════════════
+
+For detailed instructions, see BUILD_GUIDE.md
