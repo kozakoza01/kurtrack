@@ -20,6 +20,7 @@ import { supabase } from '@/lib/supabase';
 import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import { ShimmerPlaceholder } from '@/components/ShimmerPlaceholder';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 interface UserProfile {
   full_name: string;
@@ -38,6 +39,7 @@ export default function ProfileScreen() {
   const [fullName, setFullName] = useState('');
   const [primaryCurrency, setPrimaryCurrency] = useState('EUR');
   const [isSaving, setIsSaving] = useState(false);
+  const [isSigningOut, setIsSigningOut] = useState(false);
 
   useEffect(() => {
     if (isAuthenticated && user) {
@@ -119,22 +121,48 @@ export default function ProfileScreen() {
       t('signOut'),
       t('signOutConfirm'),
       [
-        { text: t('cancel'), style: 'cancel' },
+        {
+          text: t('cancel'),
+          style: 'cancel',
+          onPress: () => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+          }
+        },
         {
           text: t('signOut'),
           style: 'destructive',
           onPress: async () => {
+            setIsSigningOut(true);
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+
             try {
+              // Sign out from auth provider
               await signOut();
-              // AuthProvider will handle the redirect automatically
-              // But we'll also manually navigate to ensure a clean transition
-              setTimeout(() => {
-                router.replace('/(auth)/login');
-              }, 100);
+
+              // Clear any additional local data
+              await AsyncStorage.multiRemove([
+                'recentCalculations',
+                'cachedRates',
+                'cachedRatesTime',
+              ]);
+
+              // AuthProvider will handle the redirect automatically to the login screen
+              // No need to manually navigate - the AuthProvider routes config handles it
             } catch (error) {
               console.error('Error signing out:', error);
+              setIsSigningOut(false);
               Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-              Alert.alert(t('error'), t('unableToSignOut'));
+              Alert.alert(
+                t('error'),
+                t('unableToSignOut'),
+                [{
+                  text: t('ok'),
+                  style: 'default',
+                  onPress: () => {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  }
+                }]
+              );
             }
           },
         },
@@ -369,11 +397,28 @@ export default function ProfileScreen() {
         {/* Sign Out */}
         {!isEditing && (
           <TouchableOpacity
-            style={[styles.signOutButton, { backgroundColor: colors.error }]}
+            style={[
+              styles.signOutButton,
+              {
+                backgroundColor: colors.error,
+                opacity: isSigningOut ? 0.7 : 1
+              }
+            ]}
             onPress={handleSignOut}
+            disabled={isSigningOut}
+            activeOpacity={0.8}
           >
-            <Ionicons name="log-out-outline" size={20} color="#FFFFFF" />
-            <Text style={styles.signOutText}>{t('signOut')}</Text>
+            {isSigningOut ? (
+              <>
+                <ActivityIndicator color="#FFFFFF" size="small" />
+                <Text style={styles.signOutText}>{t('signingOut')}</Text>
+              </>
+            ) : (
+              <>
+                <Ionicons name="log-out-outline" size={20} color="#FFFFFF" />
+                <Text style={styles.signOutText}>{t('signOut')}</Text>
+              </>
+            )}
           </TouchableOpacity>
         )}
       </ScrollView>
