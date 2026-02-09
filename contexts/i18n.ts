@@ -167,6 +167,8 @@ const resources = {
       uploadPhoto: 'Upload Photo',
       uploadPhotoComingSoon: 'Photo upload feature coming soon!',
       unableToSaveProfile: 'Unable to save your profile changes. Please try again.',
+      unableToSignOut: 'Unable to sign out. Please try again.',
+      user: 'User',
 
       // Common
       save: 'Save',
@@ -408,6 +410,8 @@ const resources = {
       uploadPhoto: 'Fotoğraf Yükle',
       uploadPhotoComingSoon: 'Fotoğraf yükleme özelliği yakında geliyor!',
       unableToSaveProfile: 'Profil değişikliklerinizi kaydedemedik. Lütfen tekrar deneyin.',
+      unableToSignOut: 'Çıkış yapılamadı. Lütfen tekrar deneyin.',
+      user: 'Kullanıcı',
 
       // Common
       save: 'Kaydet',

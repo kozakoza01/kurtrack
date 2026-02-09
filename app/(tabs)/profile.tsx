@@ -124,8 +124,18 @@ export default function ProfileScreen() {
           text: t('signOut'),
           style: 'destructive',
           onPress: async () => {
-            await signOut();
-            router.replace('/(auth)/login');
+            try {
+              await signOut();
+              // AuthProvider will handle the redirect automatically
+              // But we'll also manually navigate to ensure a clean transition
+              setTimeout(() => {
+                router.replace('/(auth)/login');
+              }, 100);
+            } catch (error) {
+              console.error('Error signing out:', error);
+              Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+              Alert.alert(t('error'), t('unableToSignOut'));
+            }
           },
         },
       ]
@@ -319,7 +329,7 @@ export default function ProfileScreen() {
               ) : (
                 <>
                   <Text style={[styles.profileName, { color: colors.text }]}>
-                    {fullName || 'User'}
+                    {fullName || t('user')}
                   </Text>
                   <Text style={[styles.profileEmail, { color: colors.textSecondary }]}>
                     {user?.email}
