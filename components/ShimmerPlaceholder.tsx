@@ -16,6 +16,8 @@ interface ShimmerPlaceholderProps {
   height?: number;
   borderRadius?: number;
   style?: ViewStyle;
+  visible?: boolean; // Support visible prop (when false, shows shimmer)
+  shimmerColors?: string[]; // Custom shimmer colors [base, highlight, base]
 }
 
 export function ShimmerPlaceholder({
@@ -23,17 +25,21 @@ export function ShimmerPlaceholder({
   height = 20,
   borderRadius = 8,
   style,
+  visible = true,
+  shimmerColors,
 }: ShimmerPlaceholderProps) {
   const { isDark } = useTheme();
   const translateX = useSharedValue(-1);
 
   useEffect(() => {
-    translateX.value = withRepeat(
-      withTiming(1, { duration: 1500 }),
-      -1,
-      false
-    );
-  }, [translateX]);
+    if (!visible) {
+      translateX.value = withRepeat(
+        withTiming(1, { duration: 1500 }),
+        -1,
+        false
+      );
+    }
+  }, [translateX, visible]);
 
   const animatedStyle = useAnimatedStyle(() => {
     const outputRange = typeof width === 'number' ? [0, width] : [0, 300];
@@ -50,8 +56,12 @@ export function ShimmerPlaceholder({
     };
   });
 
-  const baseColor = isDark ? '#374151' : '#E5E7EB';
-  const highlightColor = isDark ? '#4B5563' : '#F3F4F6';
+  const defaultBaseColor = isDark ? '#374151' : '#E5E7EB';
+  const defaultHighlightColor = isDark ? '#4B5563' : '#F3F4F6';
+
+  const baseColor = shimmerColors?.[0] || defaultBaseColor;
+  const highlightColor = shimmerColors?.[1] || defaultHighlightColor;
+  const endColor = shimmerColors?.[2] || baseColor;
 
   return (
     <View
@@ -68,7 +78,7 @@ export function ShimmerPlaceholder({
     >
       <Animated.View style={webSafeAnimatedStyle(styles.shimmer, animatedStyle)}>
         <LinearGradient
-          colors={[baseColor, highlightColor, baseColor]}
+          colors={[baseColor, highlightColor, endColor]}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 0 }}
           style={styles.gradient}

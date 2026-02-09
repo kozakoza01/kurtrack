@@ -14,6 +14,8 @@ import { useTheme } from '@/contexts/ThemeContext';
 import { useTranslation } from 'react-i18next';
 import { useTextGeneration } from '@fastshot/ai';
 import * as Haptics from 'expo-haptics';
+import { aiCacheService } from '@/services/aiCacheService';
+import { ShimmerPlaceholder } from './ShimmerPlaceholder';
 
 interface AIInsightPanelProps {
   rates: {
@@ -28,12 +30,17 @@ export default function AIInsightPanel({ rates }: AIInsightPanelProps) {
   const { t, i18n } = useTranslation();
   const [displayedText, setDisplayedText] = useState('');
   const [isTyping, setIsTyping] = useState(false);
+  const [isCheckingCache, setIsCheckingCache] = useState(true);
+  const [cacheHit, setCacheHit] = useState(false);
   const pulseAnim = useRef(new Animated.Value(1)).current;
+  const shimmerAnim = useRef(new Animated.Value(0)).current;
 
   const { generateText, isLoading, error } = useTextGeneration({
     onSuccess: (text) => {
       setIsTyping(true);
       animateText(text);
+      // Cache the result
+      cacheResult(text);
     },
     onError: () => {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
@@ -74,13 +81,73 @@ export default function AIInsightPanel({ rates }: AIInsightPanelProps) {
     pulseAnim.setValue(1);
   }, [pulseAnim]);
 
+  const startShimmerAnimation = React.useCallback(() => {
+    shimmerAnim.setValue(0);
+    Animated.loop(
+      Animated.timing(shimmerAnim, {
+        toValue: 1,
+        duration: 1500,
+        useNativeDriver: true,
+      })
+    ).start();
+  }, [shimmerAnim]);
+
+  const stopShimmerAnimation = React.useCallback(() => {
+    shimmerAnim.stopAnimation();
+  }, [shimmerAnim]);
+
   useEffect(() => {
-    if (isLoading) {
+    if (isLoading || isCheckingCache) {
       startPulseAnimation();
+      startShimmerAnimation();
     } else {
       stopPulseAnimation();
+      stopShimmerAnimation();
     }
-  }, [isLoading, startPulseAnimation, stopPulseAnimation]);
+  }, [isLoading, isCheckingCache, startPulseAnimation, stopPulseAnimation, startShimmerAnimation, stopShimmerAnimation]);
+
+  const cacheResult = async (text: string) => {
+    const ratesSnapshot = rates.map((r) => ({
+      currency: r.currency,
+      change: r.change,
+      buy: r.buy,
+    }));
+
+    await aiCacheService.cacheMarketSummary(
+      text,
+      ratesSnapshot,
+      i18n.language
+    );
+  };
+
+  const checkCacheAndGenerate = React.useCallback(async () => {
+    setIsCheckingCache(true);
+    setCacheHit(false);
+
+    try {
+      // First, check if we have a cached summary
+      const cachedSummary = await aiCacheService.getMarketSummary(i18n.language);
+
+      if (cachedSummary) {
+        // Cache hit! Use the cached summary
+        setCacheHit(true);
+        setIsCheckingCache(false);
+        setIsTyping(true);
+        animateText(cachedSummary.summary_text);
+        console.log('✅ AI Cache HIT - Zero cost!');
+        return;
+      }
+
+      // Cache miss - generate new summary
+      console.log('⚡ AI Cache MISS - Generating new summary');
+      setIsCheckingCache(false);
+      await generateDailySummary();
+    } catch (error) {
+      console.error('Error checking cache:', error);
+      setIsCheckingCache(false);
+      await generateDailySummary();
+    }
+  }, [rates, i18n.language]);
 
   const generateDailySummary = React.useCallback(async () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -91,16 +158,21 @@ export default function AIInsightPanel({ rates }: AIInsightPanelProps) {
 
     const language = i18n.language === 'tr' ? 'Turkish' : 'English';
 
-    const prompt = `You are a financial market analyst. Provide a brief 2-3 sentence daily market summary for currency exchange rates in ${language}. Current rates: ${ratesInfo}. Focus on overall market sentiment and key movements. Keep it concise and professional, suitable for a financial app.`;
+    const prompt = `You are a financial market analyst. Provide a brief 2-3 sentence daily market summary for currency exchange rates in ${language}. Current rates: ${ratesInfo}. Focus on overall market sentiment and key movements. Keep it concise and professional (under 150 words), suitable for a financial app.`;
 
-    await generateText(prompt);
+    await generateText(prompt, { model: 'gpt-4o-mini' }); // Cost-efficient model
   }, [rates, i18n.language, generateText]);
 
   useEffect(() => {
-    generateDailySummary();
-  }, [generateDailySummary]);
+    // Cleanup expired cache on mount
+    aiCacheService.cleanupExpiredCache();
+
+    // Check cache and generate if needed
+    checkCacheAndGenerate();
+  }, [checkCacheAndGenerate]);
 
   const handleRefresh = () => {
+    // Force regenerate (bypass cache)
     generateDailySummary();
   };
 
@@ -140,10 +212,20 @@ export default function AIInsightPanel({ rates }: AIInsightPanelProps) {
                     color={isDark ? '#A78BFA' : '#8B5CF6'}
                   />
                 </View>
-                <View>
-                  <Text style={[styles.title, { color: colors.text }]}>
-                    {t('aiDailyMarketSummary')}
-                  </Text>
+                <View style={{ flex: 1 }}>
+                  <View style={styles.titleRow}>
+                    <Text style={[styles.title, { color: colors.text }]}>
+                      {t('aiDailyMarketSummary')}
+                    </Text>
+                    {cacheHit && (
+                      <View style={[styles.cacheBadge, { backgroundColor: isDark ? 'rgba(34, 197, 94, 0.15)' : 'rgba(34, 197, 94, 0.1)' }]}>
+                        <Ionicons name="flash" size={10} color="#22C55E" />
+                        <Text style={[styles.cacheText, { color: '#22C55E' }]}>
+                          {t('cached')}
+                        </Text>
+                      </View>
+                    )}
+                  </View>
                   <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
                     {t('poweredByNewellAI')}
                   </Text>
@@ -151,7 +233,7 @@ export default function AIInsightPanel({ rates }: AIInsightPanelProps) {
               </View>
               <Pressable
                 onPress={handleRefresh}
-                disabled={isLoading}
+                disabled={isLoading || isCheckingCache}
                 style={({ pressed }) => [
                   styles.refreshButton,
                   pressed && styles.refreshButtonPressed,
@@ -165,12 +247,45 @@ export default function AIInsightPanel({ rates }: AIInsightPanelProps) {
               </Pressable>
             </View>
 
-            {isLoading && !displayedText ? (
-              <View style={styles.loadingContainer}>
-                <ActivityIndicator size="small" color={colors.primary} />
-                <Text style={[styles.loadingText, { color: colors.textSecondary }]}>
-                  {t('analyzingMarket')}
-                </Text>
+            {isCheckingCache || (isLoading && !displayedText) ? (
+              <View style={styles.shimmerContainer}>
+                <ShimmerPlaceholder
+                  visible={false}
+                  shimmerColors={[
+                    isDark ? 'rgba(139, 92, 246, 0.1)' : 'rgba(139, 92, 246, 0.05)',
+                    isDark ? 'rgba(139, 92, 246, 0.2)' : 'rgba(139, 92, 246, 0.15)',
+                    isDark ? 'rgba(139, 92, 246, 0.1)' : 'rgba(139, 92, 246, 0.05)',
+                  ]}
+                  style={styles.shimmerLine}
+                />
+                <ShimmerPlaceholder
+                  visible={false}
+                  shimmerColors={[
+                    isDark ? 'rgba(139, 92, 246, 0.1)' : 'rgba(139, 92, 246, 0.05)',
+                    isDark ? 'rgba(139, 92, 246, 0.2)' : 'rgba(139, 92, 246, 0.15)',
+                    isDark ? 'rgba(139, 92, 246, 0.1)' : 'rgba(139, 92, 246, 0.05)',
+                  ]}
+                  width="90%"
+                  height={14}
+                  borderRadius={4}
+                />
+                <ShimmerPlaceholder
+                  visible={false}
+                  shimmerColors={[
+                    isDark ? 'rgba(139, 92, 246, 0.1)' : 'rgba(139, 92, 246, 0.05)',
+                    isDark ? 'rgba(139, 92, 246, 0.2)' : 'rgba(139, 92, 246, 0.15)',
+                    isDark ? 'rgba(139, 92, 246, 0.1)' : 'rgba(139, 92, 246, 0.05)',
+                  ]}
+                  width="70%"
+                  height={14}
+                  borderRadius={4}
+                />
+                <View style={styles.loadingContainer}>
+                  <ActivityIndicator size="small" color={colors.primary} />
+                  <Text style={[styles.loadingText, { color: colors.textSecondary }]}>
+                    {isCheckingCache ? t('checkingCache') : t('analyzingMarket')}
+                  </Text>
+                </View>
               </View>
             ) : error ? (
               <View style={styles.errorContainer}>
@@ -248,10 +363,30 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flexWrap: 'wrap',
+  },
   title: {
     fontSize: 16,
     fontWeight: '700',
     letterSpacing: -0.3,
+  },
+  cacheBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  cacheText: {
+    fontSize: 9,
+    fontWeight: '700',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
   },
   subtitle: {
     fontSize: 12,
@@ -270,11 +405,20 @@ const styles = StyleSheet.create({
     opacity: 0.6,
     transform: [{ scale: 0.95 }],
   },
+  shimmerContainer: {
+    gap: 8,
+  },
+  shimmerLine: {
+    height: 14,
+    borderRadius: 4,
+    width: '100%',
+  },
   loadingContainer: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
     paddingVertical: 8,
+    marginTop: 8,
   },
   loadingText: {
     fontSize: 14,

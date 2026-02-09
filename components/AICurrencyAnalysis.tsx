@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -13,6 +13,8 @@ import { useTranslation } from 'react-i18next';
 import { useTextGeneration } from '@fastshot/ai';
 import * as Haptics from 'expo-haptics';
 import { Currency } from '@/types';
+import { aiCacheService } from '@/services/aiCacheService';
+import { ShimmerPlaceholder } from './ShimmerPlaceholder';
 
 interface AICurrencyAnalysisProps {
   currency: Currency;
@@ -32,37 +34,122 @@ export default function AICurrencyAnalysis({
   const { colors, isDark } = useTheme();
   const { t, i18n } = useTranslation();
   const [expanded, setExpanded] = useState(false);
+  const [displayedText, setDisplayedText] = useState('');
+  const [isTyping, setIsTyping] = useState(false);
+  const [cacheHit, setCacheHit] = useState(false);
+  const [isCheckingCache, setIsCheckingCache] = useState(false);
+  const [shouldRegenerate, setShouldRegenerate] = useState(false);
 
-  const { generateText, data, isLoading, error } = useTextGeneration({
-    onSuccess: () => {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+  const { generateText, isLoading, error } = useTextGeneration({
+    onSuccess: (text) => {
+      setIsTyping(true);
+      animateText(text);
+      // Cache the result
+      cacheResult(text);
     },
     onError: () => {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
     },
   });
 
+  const animateText = (text: string) => {
+    let currentIndex = 0;
+    const interval = setInterval(() => {
+      if (currentIndex <= text.length) {
+        setDisplayedText(text.slice(0, currentIndex));
+        currentIndex++;
+      } else {
+        clearInterval(interval);
+        setIsTyping(false);
+      }
+    }, 15);
+  };
+
+  const cacheResult = async (text: string) => {
+    await aiCacheService.cacheCurrencyInsight(
+      currency,
+      text,
+      buy,
+      sell,
+      change,
+      i18n.language,
+      chartData
+    );
+  };
+
+  const checkCacheAndShouldRegenerate = async () => {
+    setIsCheckingCache(true);
+    setCacheHit(false);
+    setShouldRegenerate(false);
+
+    try {
+      // Check if we have a cached insight
+      const cachedInsight = await aiCacheService.getCurrencyInsight(
+        currency,
+        i18n.language
+      );
+
+      if (cachedInsight) {
+        // Check if price changed significantly (0.5%)
+        const shouldRegen = await aiCacheService.shouldRegenerateInsight(
+          currency,
+          buy
+        );
+
+        setShouldRegenerate(shouldRegen);
+
+        if (!shouldRegen) {
+          // Cache hit and price hasn't changed significantly
+          setCacheHit(true);
+          setDisplayedText(cachedInsight.insight_text);
+          console.log(`✅ AI Cache HIT for ${currency} - Zero cost!`);
+        } else {
+          console.log(`⚡ Price changed >0.5% for ${currency} - Regenerating`);
+        }
+      } else {
+        console.log(`⚡ No cache for ${currency} - Will generate on expand`);
+      }
+    } catch (error) {
+      console.error('Error checking cache:', error);
+    } finally {
+      setIsCheckingCache(false);
+    }
+  };
+
+  useEffect(() => {
+    if (expanded && !displayedText && !isLoading) {
+      checkCacheAndShouldRegenerate().then(() => {
+        // If we should regenerate or have no cache, generate new analysis
+        if (shouldRegenerate || !cacheHit) {
+          generateAnalysis();
+        }
+      });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [expanded, currency, buy]);
+
   const handleAnalyze = async () => {
-    if (expanded && data) {
+    if (expanded && displayedText) {
+      // Collapse
       setExpanded(false);
       return;
     }
 
-    if (!data) {
+    if (!expanded) {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
       setExpanded(true);
-
-      const language = i18n.language === 'tr' ? 'Turkish' : 'English';
-      const trend = change >= 0 ? 'rising' : 'falling';
-      const trendTr = change >= 0 ? 'yükseliş' : 'düşüş';
-      const trendText = i18n.language === 'tr' ? trendTr : trend;
-
-      const prompt = `You are a currency market analyst. Analyze ${currency}/TRY in ${language}. Current buy rate: ${buy.toFixed(4)}, sell rate: ${sell.toFixed(4)}, 24h change: ${change.toFixed(2)}% (${trendText} trend). Provide 2-3 sentences about: 1) Recent performance, 2) Key resistance/support levels (if applicable), 3) Brief outlook. Be concise and professional.`;
-
-      await generateText(prompt);
-    } else {
-      setExpanded(!expanded);
     }
+  };
+
+  const generateAnalysis = async () => {
+    const language = i18n.language === 'tr' ? 'Turkish' : 'English';
+    const trend = change >= 0 ? 'rising' : 'falling';
+    const trendTr = change >= 0 ? 'yükseliş' : 'düşüş';
+    const trendText = i18n.language === 'tr' ? trendTr : trend;
+
+    const prompt = `You are a currency market analyst. Analyze ${currency}/TRY in ${language}. Current buy rate: ${buy.toFixed(4)}, sell rate: ${sell.toFixed(4)}, 24h change: ${change.toFixed(2)}% (${trendText} trend). Provide 2-3 brief sentences (under 150 words) about: 1) Recent performance, 2) Key resistance/support levels (if applicable), 3) Brief outlook. Be concise and professional.`;
+
+    await generateText(prompt, { model: 'gpt-4o-mini' }); // Cost-efficient model
   };
 
   return (
@@ -102,11 +189,23 @@ export default function AICurrencyAnalysis({
                   color={isDark ? '#A78BFA' : '#8B5CF6'}
                 />
               </View>
-              <Text style={[styles.buttonText, { color: colors.text }]}>
-                {t('aiSmartAnalysis')}
-              </Text>
+              <View style={{ flex: 1 }}>
+                <View style={styles.titleRow}>
+                  <Text style={[styles.buttonText, { color: colors.text }]}>
+                    {t('aiSmartAnalysis')}
+                  </Text>
+                  {expanded && cacheHit && !shouldRegenerate && (
+                    <View style={[styles.cacheBadge, { backgroundColor: isDark ? 'rgba(34, 197, 94, 0.15)' : 'rgba(34, 197, 94, 0.1)' }]}>
+                      <Ionicons name="flash" size={9} color="#22C55E" />
+                      <Text style={[styles.cacheText, { color: '#22C55E' }]}>
+                        {t('cached')}
+                      </Text>
+                    </View>
+                  )}
+                </View>
+              </View>
             </View>
-            {isLoading ? (
+            {isLoading || isCheckingCache ? (
               <ActivityIndicator size="small" color={colors.primary} />
             ) : (
               <Ionicons
@@ -121,12 +220,45 @@ export default function AICurrencyAnalysis({
 
       {expanded && (
         <View style={[styles.analysisContainer, { backgroundColor: colors.card }]}>
-          {isLoading ? (
-            <View style={styles.loadingContainer}>
-              <ActivityIndicator size="small" color={colors.primary} />
-              <Text style={[styles.loadingText, { color: colors.textSecondary }]}>
-                {t('analyzingCurrency')}
-              </Text>
+          {isCheckingCache || (isLoading && !displayedText) ? (
+            <View style={styles.shimmerContainer}>
+              <ShimmerPlaceholder
+                visible={false}
+                shimmerColors={[
+                  isDark ? 'rgba(139, 92, 246, 0.1)' : 'rgba(139, 92, 246, 0.05)',
+                  isDark ? 'rgba(139, 92, 246, 0.2)' : 'rgba(139, 92, 246, 0.15)',
+                  isDark ? 'rgba(139, 92, 246, 0.1)' : 'rgba(139, 92, 246, 0.05)',
+                ]}
+                style={styles.shimmerLine}
+              />
+              <ShimmerPlaceholder
+                visible={false}
+                shimmerColors={[
+                  isDark ? 'rgba(139, 92, 246, 0.1)' : 'rgba(139, 92, 246, 0.05)',
+                  isDark ? 'rgba(139, 92, 246, 0.2)' : 'rgba(139, 92, 246, 0.15)',
+                  isDark ? 'rgba(139, 92, 246, 0.1)' : 'rgba(139, 92, 246, 0.05)',
+                ]}
+                width="85%"
+                height={14}
+                borderRadius={4}
+              />
+              <ShimmerPlaceholder
+                visible={false}
+                shimmerColors={[
+                  isDark ? 'rgba(139, 92, 246, 0.1)' : 'rgba(139, 92, 246, 0.05)',
+                  isDark ? 'rgba(139, 92, 246, 0.2)' : 'rgba(139, 92, 246, 0.15)',
+                  isDark ? 'rgba(139, 92, 246, 0.1)' : 'rgba(139, 92, 246, 0.05)',
+                ]}
+                width="60%"
+                height={14}
+                borderRadius={4}
+              />
+              <View style={styles.loadingContainer}>
+                <ActivityIndicator size="small" color={colors.primary} />
+                <Text style={[styles.loadingText, { color: colors.textSecondary }]}>
+                  {isCheckingCache ? t('checkingCache') : t('analyzingCurrency')}
+                </Text>
+              </View>
             </View>
           ) : error ? (
             <View style={styles.errorContainer}>
@@ -135,7 +267,7 @@ export default function AICurrencyAnalysis({
                 {t('aiAnalysisError')}
               </Text>
             </View>
-          ) : data ? (
+          ) : displayedText ? (
             <>
               <View style={styles.analysisHeader}>
                 <Ionicons
@@ -148,7 +280,8 @@ export default function AICurrencyAnalysis({
                 </Text>
               </View>
               <Text style={[styles.analysisText, { color: colors.text }]}>
-                {data}
+                {displayedText}
+                {isTyping && <Text style={styles.cursor}>|</Text>}
               </Text>
               <View
                 style={[
@@ -201,6 +334,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
+    flex: 1,
   },
   iconBadge: {
     width: 36,
@@ -209,10 +343,30 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flexWrap: 'wrap',
+  },
   buttonText: {
     fontSize: 16,
     fontWeight: '600',
     letterSpacing: -0.3,
+  },
+  cacheBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    paddingHorizontal: 5,
+    paddingVertical: 2,
+    borderRadius: 5,
+  },
+  cacheText: {
+    fontSize: 8,
+    fontWeight: '700',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
   },
   analysisContainer: {
     marginTop: 12,
@@ -221,11 +375,20 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(139, 92, 246, 0.15)',
   },
+  shimmerContainer: {
+    gap: 8,
+  },
+  shimmerLine: {
+    height: 14,
+    borderRadius: 4,
+    width: '100%',
+  },
   loadingContainer: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
     paddingVertical: 8,
+    marginTop: 4,
   },
   loadingText: {
     fontSize: 14,
@@ -258,6 +421,9 @@ const styles = StyleSheet.create({
     lineHeight: 21,
     fontWeight: '500',
     letterSpacing: -0.2,
+  },
+  cursor: {
+    fontWeight: '300',
   },
   disclaimer: {
     flexDirection: 'row',

@@ -237,6 +237,11 @@ const resources = {
       aiSmartAnalysis: 'AI Smart Analysis',
       analyzingCurrency: 'Analyzing currency...',
       aiInsights: 'AI Insights',
+      cached: 'CACHED',
+      checkingCache: 'Checking cache...',
+      aiNewsBrief: 'AI News Brief',
+      financialNews: 'Financial News',
+      aiProcessedNews: 'AI-processed financial news in simple terms',
     },
   },
   tr: {
@@ -473,6 +478,11 @@ const resources = {
       aiSmartAnalysis: 'AI Akıllı Analiz',
       analyzingCurrency: 'Kur analiz ediliyor...',
       aiInsights: 'AI Görüşleri',
+      cached: 'ÖNBELLEKTEKİ',
+      checkingCache: 'Önbellek kontrol ediliyor...',
+      aiNewsBrief: 'AI Haber Özeti',
+      financialNews: 'Finansal Haberler',
+      aiProcessedNews: 'AI ile işlenmiş finansal haberler, basit terimlerle',
     },
   },
 };
