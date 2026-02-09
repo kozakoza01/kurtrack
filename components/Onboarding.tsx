@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useCallback } from 'react';
 import {
   View,
   Text,
@@ -13,6 +13,15 @@ import { useTranslation } from 'react-i18next';
 import { useTheme } from '@/contexts/ThemeContext';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
+
+/** Safely trigger haptic feedback - no-op on unsupported platforms */
+const safeHaptic = (style: Haptics.ImpactFeedbackStyle = Haptics.ImpactFeedbackStyle.Light) => {
+  try {
+    Haptics.impactAsync(style).catch(() => {});
+  } catch {
+    // Haptics not available on this platform
+  }
+};
 
 const { width } = Dimensions.get('window');
 
@@ -55,21 +64,35 @@ export default function Onboarding({ onFinish }: OnboardingProps) {
   const flatListRef = useRef<FlatList>(null);
   const scrollX = useRef(new Animated.Value(0)).current;
 
-  const handleNext = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+  const handleNext = useCallback(() => {
+    safeHaptic(Haptics.ImpactFeedbackStyle.Light);
     if (currentIndex < pages.length - 1) {
       const nextIndex = currentIndex + 1;
       setCurrentIndex(nextIndex);
-      flatListRef.current?.scrollToIndex({ index: nextIndex, animated: true });
+      // Use scrollToOffset as a more reliable alternative to scrollToIndex
+      try {
+        flatListRef.current?.scrollToOffset({
+          offset: nextIndex * width,
+          animated: true,
+        });
+      } catch {
+        // Fallback: try scrollToIndex
+        try {
+          flatListRef.current?.scrollToIndex({ index: nextIndex, animated: true });
+        } catch {
+          // If all scrolling methods fail, still update the index
+          console.warn('Unable to scroll FlatList');
+        }
+      }
     } else {
       onFinish();
     }
-  };
+  }, [currentIndex, onFinish]);
 
-  const handleSkip = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+  const handleSkip = useCallback(() => {
+    safeHaptic(Haptics.ImpactFeedbackStyle.Light);
     onFinish();
-  };
+  }, [onFinish]);
 
   const renderItem = ({ item }: { item: OnboardingPage }) => (
     <View style={[styles.page, { width }]}>

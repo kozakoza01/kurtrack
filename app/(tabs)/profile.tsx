@@ -9,6 +9,7 @@ import {
   Image,
   Alert,
   ActivityIndicator,
+  Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -21,6 +22,23 @@ import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import { ShimmerPlaceholder } from '@/components/ShimmerPlaceholder';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+
+/** Safely trigger haptic feedback - no-op on unsupported platforms */
+const safeHaptic = (style: Haptics.ImpactFeedbackStyle = Haptics.ImpactFeedbackStyle.Light) => {
+  try {
+    Haptics.impactAsync(style).catch(() => {});
+  } catch {
+    // Haptics not available on this platform
+  }
+};
+
+const safeHapticNotification = (type: Haptics.NotificationFeedbackType) => {
+  try {
+    Haptics.notificationAsync(type).catch(() => {});
+  } catch {
+    // Haptics not available on this platform
+  }
+};
 
 interface UserProfile {
   full_name: string;
@@ -81,7 +99,7 @@ export default function ProfileScreen() {
     if (!user) return;
 
     setIsSaving(true);
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    safeHaptic(Haptics.ImpactFeedbackStyle.Medium);
 
     try {
       const { error } = await supabase
@@ -104,7 +122,7 @@ export default function ProfileScreen() {
       Alert.alert(t('success'), t('profileUpdated'));
     } catch (error) {
       console.error('Error saving profile:', error);
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      safeHapticNotification(Haptics.NotificationFeedbackType.Error);
       Alert.alert(
         t('error'),
         t('unableToSaveProfile'),
@@ -115,8 +133,51 @@ export default function ProfileScreen() {
     }
   };
 
+  const performSignOut = async () => {
+    setIsSigningOut(true);
+    safeHapticNotification(Haptics.NotificationFeedbackType.Success);
+
+    try {
+      // Sign out from auth provider
+      await signOut();
+
+      // Clear any additional local data
+      await AsyncStorage.multiRemove([
+        'recentCalculations',
+        'cachedRates',
+        'cachedRatesTime',
+      ]);
+
+      // AuthProvider will handle the redirect automatically to the login screen
+      // No need to manually navigate - the AuthProvider routes config handles it
+    } catch (error) {
+      console.error('Error signing out:', error);
+      setIsSigningOut(false);
+      safeHapticNotification(Haptics.NotificationFeedbackType.Error);
+      Alert.alert(
+        t('error'),
+        t('unableToSignOut'),
+        [{
+          text: t('ok'),
+          style: 'default',
+        }]
+      );
+    }
+  };
+
   const handleSignOut = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    safeHaptic(Haptics.ImpactFeedbackStyle.Medium);
+
+    // On web, Alert.alert with buttons may not work reliably;
+    // use window.confirm as a fallback
+    if (Platform.OS === 'web') {
+      const confirmed = window.confirm(t('signOutConfirm'));
+      if (confirmed) {
+        performSignOut();
+      }
+      return;
+    }
+
     Alert.alert(
       t('signOut'),
       t('signOutConfirm'),
@@ -124,47 +185,11 @@ export default function ProfileScreen() {
         {
           text: t('cancel'),
           style: 'cancel',
-          onPress: () => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-          }
         },
         {
           text: t('signOut'),
           style: 'destructive',
-          onPress: async () => {
-            setIsSigningOut(true);
-            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-
-            try {
-              // Sign out from auth provider
-              await signOut();
-
-              // Clear any additional local data
-              await AsyncStorage.multiRemove([
-                'recentCalculations',
-                'cachedRates',
-                'cachedRatesTime',
-              ]);
-
-              // AuthProvider will handle the redirect automatically to the login screen
-              // No need to manually navigate - the AuthProvider routes config handles it
-            } catch (error) {
-              console.error('Error signing out:', error);
-              setIsSigningOut(false);
-              Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-              Alert.alert(
-                t('error'),
-                t('unableToSignOut'),
-                [{
-                  text: t('ok'),
-                  style: 'default',
-                  onPress: () => {
-                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                  }
-                }]
-              );
-            }
-          },
+          onPress: () => performSignOut(),
         },
       ]
     );
@@ -223,7 +248,7 @@ export default function ProfileScreen() {
         {!isEditing && (
           <TouchableOpacity
             onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              safeHaptic(Haptics.ImpactFeedbackStyle.Light);
               setIsEditing(true);
             }}
             style={[styles.editButton, { backgroundColor: colors.card }]}
@@ -259,7 +284,7 @@ export default function ProfileScreen() {
                 <TouchableOpacity
                   style={[styles.avatarEdit, { backgroundColor: colors.accent }]}
                   onPress={() => {
-                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    safeHaptic(Haptics.ImpactFeedbackStyle.Light);
                     Alert.alert(t('uploadPhoto'), t('uploadPhotoComingSoon'));
                   }}
                 >
@@ -301,7 +326,7 @@ export default function ProfileScreen() {
                             },
                           ]}
                           onPress={() => {
-                            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                            safeHaptic(Haptics.ImpactFeedbackStyle.Light);
                             setPrimaryCurrency(curr);
                           }}
                         >
@@ -324,7 +349,7 @@ export default function ProfileScreen() {
                     <TouchableOpacity
                       style={[styles.cancelButton, { borderColor: colors.border }]}
                       onPress={() => {
-                        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                        safeHaptic(Haptics.ImpactFeedbackStyle.Light);
                         setIsEditing(false);
                         setFullName(profile?.full_name || '');
                         setPrimaryCurrency(profile?.primary_currency || 'EUR');

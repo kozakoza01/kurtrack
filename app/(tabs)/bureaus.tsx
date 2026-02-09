@@ -29,6 +29,16 @@ import Animated, {
 import { LinearGradient } from 'expo-linear-gradient';
 import { webSafeAnimatedStyle } from '@/utils/webSafeAnimatedStyle';
 
+/** Safely trigger haptic feedback - no-op on unsupported platforms */
+const safeHaptic = (style: Haptics.ImpactFeedbackStyle = Haptics.ImpactFeedbackStyle.Light) => {
+  try {
+    Haptics.impactAsync(style).catch(() => {});
+  } catch {
+    // Haptics not available on this platform
+  }
+};
+
+
 type Filter = 'all' | 'openNow' | 'bestRates' | 'closest';
 
 const SPRING_CONFIG = {
@@ -114,14 +124,20 @@ export default function BureausScreen() {
         });
         setUserLocation(location);
 
-        // Center map on user location
+        // Center map on user location (guard against web where methods may not exist)
         if (mapRef.current) {
-          mapRef.current.animateToRegion({
-            latitude: location.coords.latitude,
-            longitude: location.coords.longitude,
-            latitudeDelta: 0.5,
-            longitudeDelta: 0.5,
-          }, 1000);
+          try {
+            if (typeof mapRef.current.animateToRegion === 'function') {
+              mapRef.current.animateToRegion({
+                latitude: location.coords.latitude,
+                longitude: location.coords.longitude,
+                latitudeDelta: 0.5,
+                longitudeDelta: 0.5,
+              }, 1000);
+            }
+          } catch (e) {
+            console.warn('Map animateToRegion not available:', e);
+          }
         }
       } else {
         setLocationPermissionDenied(true);
@@ -134,7 +150,7 @@ export default function BureausScreen() {
   };
 
   const handleEnableLocation = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    safeHaptic(Haptics.ImpactFeedbackStyle.Medium);
     Alert.alert(
       t('locationPermissionDenied'),
       t('locationPermissionMessage'),
@@ -149,7 +165,7 @@ export default function BureausScreen() {
   };
 
   const handleFilterPress = (filter: Filter) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    safeHaptic(Haptics.ImpactFeedbackStyle.Light);
     setSelectedFilter(filter);
 
     let filtered = [...mockBureaus];
@@ -179,7 +195,7 @@ export default function BureausScreen() {
   };
 
   const handleDirections = (bureau: Bureau) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    safeHaptic(Haptics.ImpactFeedbackStyle.Medium);
     const url = Platform.select({
       ios: `maps:0,0?q=${bureau.name}@${bureau.latitude},${bureau.longitude}`,
       android: `geo:0,0?q=${bureau.latitude},${bureau.longitude}(${bureau.name})`,
@@ -189,24 +205,38 @@ export default function BureausScreen() {
   };
 
   const handleCall = useCallback((phone: string) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    safeHaptic(Haptics.ImpactFeedbackStyle.Medium);
     Linking.openURL(`tel:${phone}`);
   }, []);
 
   const handleMarkerPress = useCallback((bureau: Bureau) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    safeHaptic(Haptics.ImpactFeedbackStyle.Light);
     setSelectedBureau(bureau);
     selectedScale.value = withSpring(1, SPRING_CONFIG);
 
-    // Animate map to marker
+    // Animate map to marker (guard against web where animateCamera may not exist)
     if (mapRef.current) {
-      mapRef.current.animateCamera({
-        center: {
-          latitude: bureau.latitude,
-          longitude: bureau.longitude,
-        },
-        zoom: 12,
-      }, { duration: 500 });
+      try {
+        if (typeof mapRef.current.animateCamera === 'function') {
+          mapRef.current.animateCamera({
+            center: {
+              latitude: bureau.latitude,
+              longitude: bureau.longitude,
+            },
+            zoom: 12,
+          }, { duration: 500 });
+        } else if (typeof mapRef.current.animateToRegion === 'function') {
+          // Fallback to animateToRegion if animateCamera is not available
+          mapRef.current.animateToRegion({
+            latitude: bureau.latitude,
+            longitude: bureau.longitude,
+            latitudeDelta: 0.05,
+            longitudeDelta: 0.05,
+          }, 500);
+        }
+      } catch (e) {
+        console.warn('Map animation not available:', e);
+      }
     }
 
     // Expand bottom sheet
@@ -214,7 +244,7 @@ export default function BureausScreen() {
   }, [selectedScale]);
 
   const handleCloseDetail = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    safeHaptic(Haptics.ImpactFeedbackStyle.Light);
     selectedScale.value = withSpring(0, SPRING_CONFIG);
     setTimeout(() => setSelectedBureau(null), 300);
   };
