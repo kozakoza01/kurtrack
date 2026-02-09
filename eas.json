@@ -3,6 +3,7 @@
     "version": ">= 13.2.0",
     "appVersionSource": "remote"
   },
+  "owner": "kurtrack",
   "build": {
     "development": {
       "developmentClient": true,

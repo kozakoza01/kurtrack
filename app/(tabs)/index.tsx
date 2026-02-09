@@ -46,6 +46,7 @@ export default function HomeScreen() {
   const [infoTooltipVisible, setInfoTooltipVisible] = useState(false);
   const [watchlistModalVisible, setWatchlistModalVisible] = useState(false);
   const [watchlistOrder, setWatchlistOrder] = useState<string[]>(['EUR', 'USD', 'GBP']);
+  const [updateFrequency, setUpdateFrequency] = useState(15); // Default 15 minutes
 
   // Animation for refresh button
   const rotation = useSharedValue(0);
@@ -53,11 +54,15 @@ export default function HomeScreen() {
   useEffect(() => {
     loadCachedRates();
     loadWatchlistOrder();
+    loadUpdateFrequency();
   }, []);
 
   useEffect(() => {
     if (preferences?.watchlist_order) {
       setWatchlistOrder(preferences.watchlist_order);
+    }
+    if (preferences?.update_frequency) {
+      setUpdateFrequency(preferences.update_frequency);
     }
   }, [preferences]);
 
@@ -68,6 +73,25 @@ export default function HomeScreen() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOffline]);
+
+  // Auto-refresh based on update frequency
+  useEffect(() => {
+    if (isOffline || updateFrequency <= 0) {
+      return;
+    }
+
+    // Set up interval for auto-refresh
+    const intervalMs = updateFrequency * 60 * 1000; // Convert minutes to milliseconds
+    const intervalId = setInterval(() => {
+      console.log(`Auto-refreshing rates (frequency: ${updateFrequency} minutes)`);
+      refreshRates();
+    }, intervalMs);
+
+    // Cleanup interval on unmount or when frequency changes
+    return () => {
+      clearInterval(intervalId);
+    };
+  }, [updateFrequency, isOffline]);
 
   const loadCachedRates = async () => {
     try {
@@ -92,6 +116,17 @@ export default function HomeScreen() {
       }
     } catch (error) {
       console.error('Error loading watchlist order:', error);
+    }
+  };
+
+  const loadUpdateFrequency = async () => {
+    try {
+      const stored = await AsyncStorage.getItem('updateFrequency');
+      if (stored) {
+        setUpdateFrequency(parseInt(stored));
+      }
+    } catch (error) {
+      console.error('Error loading update frequency:', error);
     }
   };
 
