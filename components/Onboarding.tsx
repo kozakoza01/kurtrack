@@ -58,7 +58,9 @@ export default function Onboarding({ onFinish }: OnboardingProps) {
   const handleNext = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     if (currentIndex < pages.length - 1) {
-      flatListRef.current?.scrollToIndex({ index: currentIndex + 1 });
+      const nextIndex = currentIndex + 1;
+      setCurrentIndex(nextIndex);
+      flatListRef.current?.scrollToIndex({ index: nextIndex, animated: true });
     } else {
       onFinish();
     }
@@ -150,6 +152,14 @@ export default function Onboarding({ onFinish }: OnboardingProps) {
             event.nativeEvent.contentOffset.x / width
           );
           setCurrentIndex(index);
+        }}
+        onScrollToIndexFailed={(info) => {
+          // Handle scroll failure by scrolling to offset instead
+          const offset = info.index * width;
+          flatListRef.current?.scrollToOffset({ offset, animated: true });
+          setTimeout(() => {
+            setCurrentIndex(info.index);
+          }, 100);
         }}
         keyExtractor={(item) => item.id}
       />
